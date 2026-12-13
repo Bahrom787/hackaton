@@ -8,15 +8,24 @@ H = 3600
 D = 86400
 
 
+def _comb(key: np.ndarray, t: np.ndarray) -> np.ndarray:
+    """Monotone (key, time) code. Time is taken from the start of the data so that key*1e9 + t stays
+    far below 2**53 and float64 keeps one-second precision for any realistic number of keys."""
+    return key.astype(np.float64) * 1e9 + (t - T0).astype(np.float64)
+
+
+T0 = 1_700_000_000  # 2023-11-14; all data is later, the period fits in 1e9 seconds (31 years)
+
+
 def _window_count(key: np.ndarray, t: np.ndarray, w: int) -> np.ndarray:
     """For rows sorted by (key, t): number of previous rows of same key within (t-w, t]."""
-    comb = key.astype(np.float64) * 1e11 + t.astype(np.float64)
+    comb = _comb(key, t)
     left = np.searchsorted(comb, comb - w, side="left")
     return np.arange(len(comb)) - left
 
 
 def _window_sum(key, t, vals, w):
-    comb = key.astype(np.float64) * 1e11 + t.astype(np.float64)
+    comb = _comb(key, t)
     left = np.searchsorted(comb, comb - w, side="left")
     cs = np.concatenate([[0.0], np.cumsum(vals, dtype=np.float64)])
     idx = np.arange(len(comb))
@@ -57,7 +66,8 @@ def build_features(tx: pd.DataFrame, clients: pd.DataFrame, merchants: pd.DataFr
     df["n_1h"] = _window_count(ckey, t, H)
     df["n_24h"] = _window_count(ckey, t, D)
     df["n_7d"] = _window_count(ckey, t, 7 * D)
-    df["c_daily_rate"] = df["c_cnt"] / 100.0
+    span_days = max((t.max() - t.min()) / D, 1.0)          # реальная длина периода (этап 1 + этап 2)
+    df["c_daily_rate"] = df["c_cnt"] / span_days
     df["vel_ratio"] = df["n_24h"] / (df["c_daily_rate"] + 0.3)
     df["fail_1h"] = _window_sum(ckey, t, df["failed"].values, H)
     df["sum_24h"] = _window_sum(ckey, t, df["amount"].values.astype(float), D)
@@ -91,7 +101,7 @@ def build_features(tx: pd.DataFrame, clients: pd.DataFrame, merchants: pd.DataFr
     df["after_big_fail"] = ((last_f_a.fillna(0) > df["amount"] * 1.05) & (gap_f < 2 * H)).astype(np.int8)
     # любой крупный отказ клиента за последний час (к любому контрагенту)
     big_fail = ((df["failed"] == 1) & (df["log_amt"] > df["c_med_log"] + 1.0)).astype(np.int8).values
-    df["big_fail_1h"] = _window_sum(ckey, t, big_fail, H) - big_fail
+    df["big_fail_1h"] = _window_sum(ckey, t, big_fail, H)  # окно не включает текущую операцию
     # повторяющиеся крупные одинаковые суммы за сутки (структурирование)
     amt_key = (df["client_id"].astype(str) + "|" + (df["amount"] // 1000).astype(str)).astype("category").cat.codes.values.astype(np.int64)
     o2 = np.lexsort((t, amt_key)); inv2 = np.empty_like(o2); inv2[o2] = np.arange(len(o2))
@@ -170,7 +180,65 @@ def build_features(tx: pd.DataFrame, clients: pd.DataFrame, merchants: pd.DataFr
 
     df["hour_unusual"] = (df["night"] == 1) & (df["c_night_share"] < 0.05)
     df["hour_unusual"] = df["hour_unusual"].astype(np.int8)
+
+    _passthrough(df, ckey, t)
+    _log_features(df)
     return df
+
+
+def _passthrough(df: pd.DataFrame, ckey: np.ndarray, t: np.ndarray) -> None:
+    """«Деньги не исчезают»: сколько получатель перевода сам отправил дальше за 24 ч после него.
+    df отсортирован по (client_id, t); считаются только успешные исходящие операции получателя."""
+    succ = (df["failed"].values == 0)
+    comb = _comb(ckey, t)
+    cs_amt = np.concatenate([[0.0], np.cumsum(np.where(succ, df["amount"].values.astype(float), 0.0))])
+    cs_n = np.concatenate([[0], np.cumsum(succ.astype(np.int64))])
+    cats = df["client_id"].cat.categories
+    code = pd.Series(np.arange(len(cats)), index=cats.astype(str))
+    rk = df["recipient_id"].astype(str).map(code)
+    is_tr = (df["is_p2p"].values == 1) & succ & rk.notna().values
+    rkey = rk.fillna(-1).astype(np.int64).values
+    lo = np.searchsorted(comb, _comb(rkey, t), side="right")
+    hi = np.searchsorted(comb, _comb(rkey, t + D), side="right")
+    fwd = np.where(is_tr, cs_amt[hi] - cs_amt[lo], 0.0)
+    df["r_fwd_ratio"] = np.where(is_tr, fwd / df["amount"].clip(lower=1).values, 0.0)
+    df["r_fwd_n"] = np.where(is_tr, cs_n[hi] - cs_n[lo], 0)
+
+
+SUSPICIOUS_TEXT = ("безопасн", "сотрудник банка", "служба безопасности", "код из смс", "код из sms", "срочно",
+                   "в беде", "выигрыш", "приз", "предоплат", "инвест", "крипт", "залог", "штраф", "блокир",
+                   "xavfsiz", "tezda", "yutuq", "kod")
+
+
+def _log_features(df: pd.DataFrame) -> None:
+    """Необязательные поля логов (device_id, channel, ip_address, geo_city, comment).
+    Признак считается только если поле есть в данных; иначе он равен 0 и не влияет на оценку."""
+    for col, name in (("device_id", "dev_new"), ("channel", "chan_new"), ("ip_address", "ip_new")):
+        if col in df.columns and df[col].notna().any():
+            has = df[col].notna()
+            # сколько раньше у клиента было операций, где это поле заполнено: поле может появиться только
+            # во втором этапе, и тогда первая же запись не должна считаться «новым устройством»
+            seen_before = has.astype(np.int32).groupby(df["client_id"], observed=True).cumsum() - has.astype(np.int32)
+            first = ~df.duplicated(["client_id", col]).values
+            df[name] = (first & has.values & (seen_before.values >= 3)).astype(np.int8)
+        else:
+            df[name] = 0
+    if "geo_city" in df.columns and df["geo_city"].notna().any():
+        city = df["geo_city"].astype(str).where(df["geo_city"].notna())
+        prev_city = city.groupby(df["client_id"], observed=True).shift(1)
+        jump = city.notna() & prev_city.notna() & (city != prev_city)
+        # 2 — смена города за минуты (< 30 мин), 1 — за 2 часа
+        df["geo_jump"] = np.select([jump & (df["gap_prev_h"] < 0.5), jump & (df["gap_prev_h"] < 2)], [2, 1], 0).astype(np.int8)
+    else:
+        df["geo_jump"] = 0
+    if "comment" in df.columns and df["comment"].notna().any():
+        txt = df["comment"].fillna("").astype(str).str.lower()
+        hit = np.zeros(len(df), dtype=bool)
+        for k in SUSPICIOUS_TEXT:
+            hit |= txt.str.contains(k, regex=False).values
+        df["comment_sus"] = hit.astype(np.int8)
+    else:
+        df["comment_sus"] = 0
 
 
 FEATURES = ["amt_z", "amt_ratio", "above_p95", "night", "hour_unusual", "n_1h", "n_24h", "vel_ratio", "fail_1h",

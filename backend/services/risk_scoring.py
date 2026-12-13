@@ -29,6 +29,8 @@ COMPONENTS = {
     "c_graph":      (14, "Контрагент связан с другими подозрительными операциями"),
     "c_session":    (12, "Входит в серию операций клиента рядом с высокорисковой операцией"),
     "c_ml":         (6,  "Isolation Forest: статистически аномальная операция"),
+    "c_passthru":   (12, "Получатель сразу переслал деньги дальше (транзитный счёт)"),
+    "c_logs":       (14, "Логи: новое устройство/канал, смена города за минуты или подозрительный комментарий"),
 }
 
 
@@ -59,6 +61,17 @@ def _components(df: pd.DataFrame) -> pd.DataFrame:
     c["c_scam_merch"] = (1 - df["is_p2p"].values) * np.maximum(m_new, m_vict * fresh_m)
     c["c_new_cat"] = (1 - df["cat_seen"].values) * df["new_cp"].values * big
     c["c_velocity"] = np.clip((df["vel_ratio"].values - 3) / 6.0, 0, 1)
+    # транзит: получатель с малым кругом отправителей за сутки пересылает ≥ полученного (≥2 исходящих)
+    fwd = np.clip((df["r_fwd_ratio"].values - 0.7) / 0.8, 0, 1) * (df["r_fwd_n"].values >= 2)
+    c["c_passthru"] = df["is_p2p"].values * fwd * (df["r_in_deg"].values <= 20) * fresh * big
+    # необязательные поля логов (на этапе 1 отсутствуют — компонент равен 0)
+    c["c_logs"] = np.maximum.reduce([
+        df["dev_new"].values * 0.8,
+        np.where(df["geo_jump"].values == 2, 1.0, (df["geo_jump"].values == 1) * (0.5 + 0.5 * big)),
+        df["comment_sus"].values * 1.0,
+        0.5 * df["chan_new"].values * big,
+        0.4 * df["ip_new"].values * big,
+    ])
     return c
 
 
@@ -123,7 +136,9 @@ def score(df: pd.DataFrame, random_state: int = 42) -> pd.DataFrame:
     raw = sum(comp[k].values * w[k] for k in COMPONENTS)
     # не наказываем за один слабый признак: требуется совпадение нескольких факторов
     n_strong = (comp[list(COMPONENTS)].values >= 0.5).sum(axis=1)
-    raw = raw * np.where(n_strong >= 2, 1.0, 0.6)
+    # явные сигналы логов (подозрительный текст, смена города за минуты) не ослабляются правилом «одного признака»
+    decisive = comp["c_logs"].values >= 0.75
+    raw = raw * np.where((n_strong >= 2) | decisive, 1.0, 0.6)
     risk = 100 * (1 - np.exp(-raw / 30.0))
     out = comp.copy()
     out["risk_score"] = np.round(risk, 2)

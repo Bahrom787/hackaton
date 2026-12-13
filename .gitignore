@@ -7,4 +7,8 @@ outputs/app_state.db
 outputs/errors.log
 scratch/
 outputs/settings.json
-outputs/*.parquet
+# ответы не публикуются (правило ТЗ: нельзя обмениваться ответами между командами)
+outputs/*.csv
+outputs/experiments/
+outputs/*
+!outputs/.gitkeep

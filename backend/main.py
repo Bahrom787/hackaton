@@ -26,8 +26,8 @@ for r in (analysis, dashboard, transactions, clients, merchants, alerts):
 def startup():
     alert_service.init()
     if S.load(S.stage):
-        if alert_service.list_alerts(S.stage, size=1)["total"] == 0:
-            S.rebuild_alerts()
+        # результаты могли быть пересчитаны ноутбуком или CLI: уведомления всегда синхронизируются с ними
+        S.rebuild_alerts()
     elif (DATA / f"stage{S.stage}" / "transactions.csv").exists():
         log.info("Нет сохранённых результатов — запускаю анализ этапа %s", S.stage)
         S.start_analysis(S.stage)

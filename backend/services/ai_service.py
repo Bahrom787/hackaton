@@ -1,7 +1,8 @@
 """AI API integration (OpenAI-compatible chat/completions). Keys come from env only.
 Retries, rate-limit, file cache and a deterministic fallback so the core pipeline never depends on the API."""
 from __future__ import annotations
-import hashlib, json, logging, os, time, threading
+import hashlib
+import re, json, logging, os, time, threading
 from pathlib import Path
 import httpx
 
@@ -58,7 +59,7 @@ def _call(messages: list[dict], max_tokens=600) -> str | None:
                 time.sleep(wait)
             _last_call[0] = time.time()
         try:
-            r = httpx.post(url, headers={"Authorization": f"Bearer {c['key']}"}, timeout=40,
+            r = httpx.post(url, headers={"Authorization": f"Bearer {c['key']}"}, timeout=float(os.getenv("AI_TIMEOUT", "20")),
                            json={"model": c["model"], "messages": messages, "temperature": 0.1, "max_tokens": max_tokens})
             if r.status_code == 429 or r.status_code >= 500:
                 raise httpx.HTTPStatusError(f"HTTP {r.status_code}", request=r.request, response=r)
@@ -112,12 +113,76 @@ def _explain_msgs(facts: dict) -> list[dict]:
     return [{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}]
 
 
+_NUM = re.compile(r"\d[\d\s\u00a0]*(?:[.,]\d+)?")
+
+
+def _fact_numbers(facts) -> list[float]:
+    out = []
+
+    def walk(v):
+        if isinstance(v, bool) or v is None:
+            return
+        if isinstance(v, (int, float)):
+            out.append(float(v))
+        elif isinstance(v, dict):
+            for x in v.values():
+                walk(x)
+        elif isinstance(v, (list, tuple)):
+            for x in v:
+                walk(x)
+        elif isinstance(v, str):
+            for m in _NUM.findall(v):
+                try:
+                    out.append(float(m.replace(" ", "").replace("\u00a0", "").replace(",", ".")))
+                except ValueError:
+                    pass
+    walk(facts)
+    return out
+
+
+_NUM_U = re.compile(r"(\d[\d\s\u00a0]*(?:[.,]\d+)?)\s*(млрд|млн|тыс|mln|mlrd|ming)?", re.I)
+_MULT = {"тыс": 1e3, "ming": 1e3, "млн": 1e6, "mln": 1e6, "млрд": 1e9, "mlrd": 1e9}
+
+
+def grounded(text: str, facts: dict) -> bool:
+    """Каждое число в тексте AI (≥ 100 или с множителем тыс./млн/млрд) должно совпадать с фактом операции
+    с точностью 3–5%. Иначе объяснение считается выдуманным и заменяется локальным."""
+    allowed = _fact_numbers(facts) + [100.0, 24.0]   # шкала Risk Score и сутки
+    for num, unit in _NUM_U.findall(text or ""):
+        raw = num.replace(" ", "").replace("\u00a0", "").replace(",", ".").strip(".")
+        try:
+            x = float(raw)
+        except ValueError:
+            continue
+        if unit:
+            x *= _MULT[unit.lower()]
+        elif x < 100:
+            continue
+        tol = 0.05 if unit else 0.03
+        if not any(abs(x - a) <= tol * max(abs(a), 1) for a in allowed):
+            return False
+    return True
+
+
 def _merge(facts: dict, data) -> dict | None:
     base = fallback_explanation(facts)
-    if not data or "explanation" not in data:
+    if not data or not isinstance(data.get("explanation"), str) or not data["explanation"].strip():
         return None
-    base.update({k: data[k] for k in ("explanation", "confidence", "recommended_action", "detected_anomalies") if k in data})
-    base["source"] = "ai"
+    if not grounded(data["explanation"], facts):
+        STATE["last_error"] = "AI-объяснение отклонено: числа не совпадают с фактами операции"
+        STATE["rejected"] = STATE.get("rejected", 0) + 1
+        return None
+    known = {r["code"] for r in facts.get("reasons", [])} | set(base.get("detected_anomalies", []))
+    base["explanation"] = data["explanation"].strip()
+    if isinstance(data.get("recommended_action"), str) and data["recommended_action"].strip():
+        base["recommended_action"] = data["recommended_action"].strip()
+    try:
+        base["confidence"] = round(min(max(float(data.get("confidence", base["confidence"])), 0.0), 1.0), 2)
+    except (TypeError, ValueError):
+        pass
+    an = [a for a in data.get("detected_anomalies", []) if isinstance(a, str) and a in known]
+    base["detected_anomalies"] = an or base["detected_anomalies"]
+    base["source"] = "ai"   # risk_score / risk_level / is_fraud остаются от локальной модели
     return base
 
 
@@ -166,6 +231,9 @@ def chat(question: str, context: dict) -> dict:
               f"\n\nВопрос аналитика: {question}\nОтветь на русском, только по контексту; если данных нет — скажи об этом. "
               "Верни JSON: {\"answer\": \"...\"}")
     data = _parse(_call([{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}], max_tokens=900))
-    if data and "answer" in data:
-        return {"answer": data["answer"], "source": "ai"}
+    if data and isinstance(data.get("answer"), str) and data["answer"].strip():
+        if grounded(data["answer"], {"context": context, "question": question}):
+            return {"answer": data["answer"].strip(), "source": "ai"}
+        STATE["last_error"] = "Ответ AI отклонён: числа не совпадают с данными backend"
+        STATE["rejected"] = STATE.get("rejected", 0) + 1
     return {"answer": None, "source": "local-rules"}
