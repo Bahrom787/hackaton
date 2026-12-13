@@ -86,6 +86,17 @@ React + Vite + CSS (без Tailwind). Все токены — в `frontend/src/s
 
 Эффекты адаптированы на чистом CSS/React из Magic UI (Number Ticker, Border Beam вокруг Click-оповещения, Dot Pattern, Blur Fade, Bento Grid), React Bits (Spotlight Card) и Uiverse (переключатель темы). Есть toast-уведомления, скелетоны, пустые состояния и ошибки с повтором, мобильное меню с управлением фокусом, поиск по ID (`/` — фокус на поиск), поддержка `prefers-reduced-motion`. Страницы и графики загружаются лениво; сервер сжимает ответы (gzip) и кэширует статику.
 
+## Скрипты для защиты
+
+```bash
+python scripts/check_ai.py                   # проверить ключ AI API организаторов (.env)
+python scripts/check_stage2.py [--run]       # проверить файлы data/stage2/ и обработать этап 2
+python scripts/check_submission.py outputs/team_clickguard_stage2.csv   # проверить формат итогового CSV
+bash scripts/make_release.sh                 # собрать архив для сдачи
+```
+
+Материалы к защите: [DEFENSE.md](DEFENSE.md) — откуда каждая цифра, сценарий демо, 20 вопросов жюри.
+
 ## Тесты и эксперименты
 
 ```bash
