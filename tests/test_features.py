@@ -77,4 +77,33 @@ ok("grounded: real numbers", grounded("Сумма 771 700 сум, норма ≈
 ok("grounded: rounded thousands", grounded("Около 772 тыс. сум", f))
 ok("not grounded: invented sum", not grounded("Клиент перевёл 99 млн", f))
 ok("not grounded: invented amount", not grounded("Перевод 1 500 000 сум", f))
+
+# 5. сеть вывода денег на игрушечном графе: 7 жертв → 3 дропа → 2 сборщика → подставной магазин
+from backend.services.graph_analysis import laundering_network, scam_shops  # noqa: E402
+E = []
+def tr(s, r, hot=False): E.append((s, r, 1, hot))
+def pay(s, m): E.append((s, m, 0, False))
+for v in ["V1", "V2", "V3"]:
+    tr(v, "MULE1", True)                      # три жертвы с явно подозрительными переводами
+for v in ["V5", "V6", "V7"]:
+    tr(v, "MULE3", True)
+tr("V4", "MULE2", False)                      # «незаметный» перевод обычной суммы дропу с одной жертвой
+tr("MULE1", "COL1"); tr("MULE1", "COL2"); tr("MULE3", "COL1"); tr("MULE3", "COL2"); tr("MULE2", "COL1"); tr("MULE2", "COL2")
+tr("COL1", "COL2")
+for c_ in ["COL1", "COL2", "MULE1"]:
+    pay(c_, "SHELL")
+for i in range(40):
+    tr(f"N{i}", "POPULAR", i < 5)              # популярный получатель: 5 подозрительных из 40 — не дроп
+tr("POPULAR", "FRIEND"); tr("N1", "FRIEND"); tr("N2", "FRIEND"); pay("N1", "SHOP"); pay("N2", "SHOP"); pay("N3", "SHOP")
+g = pd.DataFrame(E, columns=["client_id", "cp", "is_p2p", "hot"])
+net = laundering_network(g, g["hot"].values)
+ok("network: seed mules + single-victim mule found via collectors", net["seed"] == {"MULE1", "MULE3"} and net["mules"] == {"MULE1", "MULE2", "MULE3"})
+ok("network: collectors and shell merchant", net["collectors"] == {"COL1", "COL2"} and net["shells"] == {"SHELL"})
+ok("network: victim transfers incl. the normal-looking one", int(net["victim"].sum()) == 7)
+ok("network: laundering = 7 transfers inside + 3 shell payments", int(net["launder"].sum()) == 10)
+ok("network: popular recipient and ordinary shop untouched", "POPULAR" not in net["mules"] and "FRIEND" not in net["collectors"] and "SHOP" not in net["shells"])
+shop = pd.DataFrame({"client_id": [f"B{i}" for i in range(10)] + ["R1", "R1", "R2", "R2", "R3", "R4", "R5", "R6", "R7", "R8"],
+                     "cp": ["SCAM"] * 10 + ["NEWSHOP"] * 10, "is_p2p": 0, "amount": 1.0,
+                     "amt_z": [1.2] * 10 + [1.2] * 10, "m_age_d": [1.0] * 20})
+ok("scam shop: one-off buyers only; new shop with repeat buyers is not", scam_shops(shop) == {"SCAM"})
 print(f"{passed} feature tests passed")

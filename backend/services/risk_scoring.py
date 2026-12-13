@@ -5,7 +5,21 @@ import numpy as np
 import pandas as pd
 from sklearn.ensemble import IsolationForest
 
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+
 from .feature_engineering import FEATURES
+
+load_dotenv(Path(__file__).resolve().parents[2] / ".env")   # переключатели доступны и в ноутбуке, и в backend
+
+# Переключатели для экспериментов на лидерборде (см. AUDIT.md, раздел 7):
+#   FLAG_LAUNDERING=0  — не помечать движение денег внутри сети дропов (только переводы жертв)
+#   CAP_P2P=0          — не ограничивать оценку переводов получателям вне сети
+FLAG_LAUNDERING = os.getenv("FLAG_LAUNDERING", "1") != "0"
+CAP_P2P = os.getenv("CAP_P2P", "1") != "0"
+P2P_CAP = 34.0   # уровень «Простой»: подтверждение по SMS вместо блокировки
 
 
 def sig(x):
@@ -31,6 +45,9 @@ COMPONENTS = {
     "c_ml":         (6,  "Isolation Forest: статистически аномальная операция"),
     "c_passthru":   (12, "Получатель сразу переслал деньги дальше (транзитный счёт)"),
     "c_logs":       (14, "Логи: новое устройство/канал, смена города за минуты или подозрительный комментарий"),
+    "c_network":    (45, "Получатель — «дроп»: собирает переводы жертв и пересылает их сборщикам сети"),
+    "c_launder":    (45, "Вывод денег: перевод внутри сети дропов или платёж в подставной магазин"),
+    "c_shop":       (45, "Магазин-однодневка: только разовые покупки сразу после подключения"),
 }
 
 
@@ -124,8 +141,13 @@ def _session(df: pd.DataFrame, pre: np.ndarray, window_h: float = 3.0, k: int = 
     return hot * unusual * (pre < best)
 
 
-def score(df: pd.DataFrame, random_state: int = 42) -> pd.DataFrame:
+def score(df: pd.DataFrame, random_state: int = 42, flag_laundering: bool | None = None, cap_p2p: bool | None = None) -> pd.DataFrame:
+    from .graph_analysis import laundering_network, scam_shops, HOT
+    flag_laundering = FLAG_LAUNDERING if flag_laundering is None else flag_laundering
+    cap_p2p = CAP_P2P if cap_p2p is None else cap_p2p
     comp = _components(df)
+    for k in ("c_network", "c_launder", "c_shop"):
+        comp[k] = 0.0
     comp["c_ml"] = _isolation(df, random_state)
     w = {k: v[0] for k, v in COMPONENTS.items()}
     base = sum(comp[k].values * w[k] for k in comp.columns if k in w)
@@ -140,7 +162,25 @@ def score(df: pd.DataFrame, random_state: int = 42) -> pd.DataFrame:
     decisive = comp["c_logs"].values >= 0.75
     raw = raw * np.where((n_strong >= 2) | decisive, 1.0, 0.6)
     risk = 100 * (1 - np.exp(-raw / 30.0))
+
+    # --- структура сети: дропы, сборщики, подставные магазины, магазины-однодневки ---
+    net = laundering_network(df, risk >= HOT)
+    is_p2p = df["is_p2p"].values == 1
+    comp["c_network"] = net["victim"].astype(float)
+    comp["c_launder"] = net["launder"].astype(float) * (1.0 if flag_laundering else 0.0)
+    comp["c_shop"] = ((~is_p2p) & df["cp"].astype(str).isin(scam_shops(df)).values).astype(float)
+    extra = sum(comp[k].values * w[k] for k in ("c_network", "c_launder", "c_shop"))
+    risk = np.where(extra > 0, 100 * (1 - np.exp(-(raw + extra) / 30.0)), risk)
+    # перевод получателю вне сети («не всё странное — мошенничество: люди переводят деньги родным»):
+    # не блокируем, а запрашиваем подтверждение. Исключение — молодой счёт, который сразу пересылает деньги дальше.
+    in_net = net["victim"] | net["launder"]
+    mule_like = (df["r_age_d"].values < 60) & (comp["c_passthru"].values > 0)
+    capped = is_p2p & ~in_net & ~mule_like & (risk > P2P_CAP) & cap_p2p & bool(net["mules"])
+    risk = np.where(capped, P2P_CAP, risk)
+    n_strong = (comp[list(COMPONENTS)].values >= 0.5).sum(axis=1)
     out = comp.copy()
+    out["p2p_capped"] = capped.astype(np.int8)
+    out["net_role"] = np.select([net["victim"], net["launder"]], ["victim", "launder"], "")
     out["risk_score"] = np.round(risk, 2)
     out["n_signals"] = n_strong
     return out

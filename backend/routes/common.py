@@ -68,6 +68,7 @@ def facts(row: pd.Series) -> dict:
         "counterparty_victims": int(row.get("cp_victims", 0) or 0),
         "merchant_age_days": float(row["m_age_d"]) if row["m_age_d"] < 9000 else None,
         "recipient_account_age_days": float(row["r_age_d"]) if row["r_age_d"] < 9000 else None,
+        "p2p_capped": int(row.get("p2p_capped", 0) or 0), "network_role": str(row.get("net_role", "") or ""),
         "reasons": reasons_for(row, top=5),
     })
 

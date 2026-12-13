@@ -21,7 +21,7 @@ KEEP = ["transaction_id", "timestamp", "client_id", "merchant_id", "recipient_id
         "hour", "night", "amt_z", "amt_ratio", "new_cp", "n_1h", "n_24h", "fail_1h", "small_3h", "same_cp_1h",
         "same_amt_24h", "c_age_d", "r_age_d", "r_in_deg", "m_age_d", "m_cat", "m_clients", "cp", "cp_victims",
         "cp_victim_share", "c_med_log", "c_p95", "c_cnt", "c_night_share", "c_p2p_share", "after_big_fail", "big_fail_1h",
-        "fresh_pair", "above_p95", "r_fwd_ratio", "r_fwd_n", "dev_new", "geo_jump", "comment_sus", "same_cp_3d", "r_new_senders_7d", "m_new_share", "cat_seen", "risk_score", "n_signals"] + list(COMPONENTS)
+        "fresh_pair", "above_p95", "r_fwd_ratio", "r_fwd_n", "dev_new", "geo_jump", "comment_sus", "same_cp_3d", "r_new_senders_7d", "m_new_share", "cat_seen", "risk_score", "n_signals", "p2p_capped", "net_role"] + list(COMPONENTS)
 
 
 def run(stage: int = 1, team: str = "clickguard", t_review: float = 30, t_fraud: float = 50, progress=None) -> dict:

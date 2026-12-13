@@ -112,3 +112,79 @@ def counterparty_summary(res: pd.DataFrame, cp: str) -> dict:
     d = res[res["cp"] == cp]
     return {"incoming_tx": int(len(d)), "senders": int(d["client_id"].nunique()), "fraud_tx": int(d["is_fraud"].sum()),
             "volume": float(d["amount"].sum()), "mean_risk": float(d["risk_score"].mean()) if len(d) else 0.0}
+
+
+HOT = 50.0  # внутренний порог «явно подозрительной» операции для поиска дропов (не зависит от настроек интерфейса)
+
+
+def laundering_network(df: pd.DataFrame, hot: np.ndarray, max_rounds: int = 12, seed_k: int = 3,
+                       seed_share: float = 0.4, net_share: float = 0.5) -> dict:
+    """Сеть вывода денег: жертва → «дроп» → «сборщик» → подставной магазин / конечный счёт.
+
+    Строится только по структуре переводов, без идентификаторов:
+    1. опорные дропы — получатели, которым ≥ 3 разных клиентов сделали явно подозрительные переводы
+       и таких переводов ≥ 40% от всех входящих (популярные получатели так отсекаются);
+    2. сборщики — счета, получающие переводы от ≥ 2 счетов сети, причём ≥ 50% их входящих идёт из сети;
+    3. новые дропы — счета с небольшой собственной активностью, которые сами получают переводы и
+       ≥ 50% своих исходящих переводов отправляют сборщикам (так находятся дропы с одной жертвой
+       и «незаметные» переводы обычных сумм);
+    4. шаги 2–3 повторяются до сходимости;
+    5. подставные магазины — ≥ 50% платежей от счетов сети, плательщиков из сети ≥ 3.
+
+    Возвращает множества счетов и массивы-маски по строкам df: victim (перевод жертвы дропу) и
+    launder (движение денег внутри сети и платежи в подставные магазины)."""
+    snd = df["client_id"].astype(str).values
+    rcv = df["cp"].astype(str).values
+    isp = df["is_p2p"].values == 1
+    p = pd.DataFrame({"s": snd[isp], "r": rcv[isp], "hot": np.asarray(hot)[isp]})
+    empty = {"mules": set(), "collectors": set(), "shells": set(), "seed": set(),
+             "victim": np.zeros(len(df), bool), "launder": np.zeros(len(df), bool)}
+    if p.empty:
+        return empty
+    tot_in = p.groupby("r").size()
+    out_tot = p.groupby("s").size()
+    own_cnt = pd.Series(snd).value_counts()
+    fl = p[p["hot"]].groupby("r").agg(n=("s", "size"), k=("s", "nunique"))
+    seed = set(fl[(fl["k"] >= seed_k) & (fl["n"] / tot_in.reindex(fl.index) >= seed_share)].index)
+    if not seed:
+        return empty
+    mules, coll = set(seed), set()
+    for _ in range(max_rounds):
+        net = mules | coll
+        fn = p[p["s"].isin(net)]
+        k = fn.groupby("r")["s"].nunique()
+        c = fn.groupby("r").size()
+        new_coll = set(k[(k >= 2) & (c / tot_in.reindex(c.index) >= net_share)].index) - mules
+        tc = p[p["r"].isin(coll | new_coll)].groupby("s").size()
+        share = tc / out_tot.reindex(tc.index)
+        cand = set(share[share >= net_share].index) - coll - new_coll
+        new_mules = {a for a in cand if a in tot_in.index and own_cnt.get(a, 0) <= 60}
+        if new_coll <= coll and new_mules <= mules:
+            break
+        coll |= new_coll
+        mules |= new_mules
+    net = mules | coll
+    pay = pd.DataFrame({"s": snd[~isp], "r": rcv[~isp]})
+    ptot = pay.groupby("r").size()
+    pn = pay[pay["s"].isin(net)].groupby("r").agg(n=("s", "size"), k=("s", "nunique"))
+    shells = set(pn[(pn["k"] >= 3) & (pn["n"] / ptot.reindex(pn.index) >= net_share)].index)
+    s_net = pd.Series(snd).isin(net).values
+    r_mule = pd.Series(rcv).isin(mules).values
+    r_net = pd.Series(rcv).isin(net).values
+    victim = isp & r_mule & ~s_net
+    launder = (isp & s_net & r_net) | (~isp & pd.Series(rcv).isin(shells).values)
+    return {"mules": mules, "collectors": coll, "shells": shells, "seed": seed, "victim": victim, "launder": launder}
+
+
+def scam_shops(df: pd.DataFrame) -> set:
+    """Магазины-однодневки: начали принимать платежи сразу после подключения, ни один клиент не вернулся
+    за второй покупкой, а суммы выше обычных для покупателей. Обычные новые магазины (есть повторные
+    покупки, суммы типичные) под правило не попадают."""
+    pay = df[df["is_p2p"] == 0]
+    if pay.empty:
+        return set()
+    cp = pay["cp"].astype(str)
+    g = pay.groupby(cp).agg(n=("amount", "size"), cl=("client_id", "nunique"), medz=("amt_z", "median"), age=("m_age_d", "min"))
+    per = pay.groupby([cp, pay["client_id"].astype(str)]).size()
+    g["rep"] = (per > 1).groupby(level=0).mean().reindex(g.index)
+    return set(g[(g["age"] < 14) & (g["cl"] >= 8) & (g["rep"] <= 0.05) & (g["medz"] >= 0.4)].index)

@@ -99,6 +99,9 @@ def fallback_explanation(facts: dict) -> dict:
     parts = [r["description"] for r in reasons] or ["Существенных отклонений от обычного поведения не выявлено"]
     txt = (f"Risk Score {facts['risk_score']:.0f}/100. Сумма {facts['amount']:,.0f} сум "
            f"(обычная сумма клиента ≈ {facts.get('client_median', 0):,.0f}). Причины: " + "; ".join(parts) + ".").replace(",", " ")
+    if facts.get("p2p_capped"):
+        txt += (" Получатель не связан с сетью дропов и не пересылает деньги дальше, поэтому перевод не блокируется: "
+                "достаточно подтверждения клиента по SMS.")
     return {"transaction_id": facts["transaction_id"], "risk_score": facts["risk_score"], "risk_level": facts["risk_level"],
             "is_fraud": int(facts["risk_level"] == "suspicious"), "confidence": round(min(0.99, 0.5 + facts["risk_score"] / 200), 2),
             "explanation": txt, "detected_anomalies": [r["code"] for r in reasons],

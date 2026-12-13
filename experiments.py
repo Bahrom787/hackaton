@@ -91,6 +91,36 @@ def main():
     save(stage_ids, pd.Series(hyb[cur], index=df.loc[cur, "transaction_id"]), "hybrid_t50")
     rows.append({"method": "Гибрид ClickGuard, порог 50", **proxy(hyb)})
 
+    # --- 3a. варианты сетевого детектора (для проверки на лидерборде) ---
+    variants = []
+    for name, kw, label in [("no_laundering", {"flag_laundering": False}, "Гибрид без пометки вывода денег (только переводы жертв)"),
+                            ("no_p2p_cap", {"cap_p2p": False}, "Гибрид без ограничения переводов вне сети"),
+                            ("v1_before_network", {"flag_laundering": False, "cap_p2p": False, "_no_net": True}, "Версия до сетевого детектора")]:
+        no_net = kw.pop("_no_net", False)
+        if no_net:
+            orig_w = {k: rs.COMPONENTS[k] for k in ("c_network", "c_launder", "c_shop")}
+            for k in orig_w:
+                rs.COMPONENTS[k] = (0, orig_w[k][1])
+        r2 = rs.score(df, random_state=42, **kw)["risk_score"].values
+        if no_net:
+            rs.COMPONENTS.update(orig_w)
+        f2 = (r2 >= 50).astype(int)
+        if no_net:
+            hot0 = r2 >= 50      # оценка до сетевого детектора — вход для построения сети
+        save(stage_ids, pd.Series(f2[cur], index=df.loc[cur, "transaction_id"]), name)
+        variants.append({"method": label, **proxy(f2)})
+    rows += variants
+
+    # --- 3b. устойчивость сети к параметрам ---
+    from backend.services.graph_analysis import laundering_network
+    net_grid = []
+    for sk, ss, ns in [(3, 0.4, 0.5), (2, 0.4, 0.5), (4, 0.4, 0.5), (3, 0.3, 0.5), (3, 0.6, 0.5), (3, 0.4, 0.4), (3, 0.4, 0.7)]:
+        n_ = laundering_network(df, hot0, seed_k=sk, seed_share=ss, net_share=ns)
+        net_grid.append({"seed_k": sk, "seed_share": ss, "net_share": ns, "seed_mules": len(n_["seed"]), "mules": len(n_["mules"]),
+                         "collectors": len(n_["collectors"]), "shells": len(n_["shells"]),
+                         "victim_tx": int(n_["victim"][cur].sum()), "launder_tx": int(n_["launder"][cur].sum())})
+    pd.DataFrame(net_grid).to_csv(OUT / "network_sensitivity.csv", index=False)
+
     # пересечения
     def jac(a, b):
         a, b = a[cur] == 1, b[cur] == 1
@@ -143,10 +173,11 @@ def main():
     pd.DataFrame(sens).to_csv(OUT / "threshold_sensitivity.csv", index=False)
     pd.DataFrame(abl).to_csv(OUT / "ablation.csv", index=False)
     summary = {"note": "F2 не рассчитывается: разметки нет. seed_tx_found — прокси-полнота на 26 операциях из жалоб.",
-               "methods": rows, "overlaps": overlaps, "threshold_sensitivity": sens, "ablation": abl, "propagation": prop,
+               "methods": rows, "overlaps": overlaps, "network_sensitivity": net_grid, "threshold_sensitivity": sens, "ablation": abl, "propagation": prop,
                "elapsed_s": round(time.time() - t0, 1)}
     (OUT / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=1))
     print(pd.DataFrame(rows).to_string(index=False)); print(overlaps)
+    print(pd.DataFrame(net_grid).to_string(index=False))
     print(pd.DataFrame(sens).to_string(index=False))
     print(pd.DataFrame(abl).drop(columns=["description"]).to_string(index=False)); print(prop)
 
