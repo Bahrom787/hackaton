@@ -1,0 +1,22 @@
+{
+ "stage": 1,
+ "team": "clickguard",
+ "t_review": 30.0,
+ "t_fraud": 50.0,
+ "finished_at": "2026-12-13T10:49:41",
+ "elapsed_s": 12.5,
+ "n_tx": 454883,
+ "n_fraud": 7670,
+ "n_review": 10367,
+ "submission": "team_clickguard_stage1.csv",
+ "check": {
+  "columns_ok": true,
+  "all_ids_present": true,
+  "no_missing": true,
+  "no_duplicates": true,
+  "values_ok": true,
+  "rows": 454883,
+  "fraud": 7670,
+  "valid": true
+ }
+}

@@ -1,0 +1,10 @@
+.env
+__pycache__/
+*.pyc
+node_modules/
+outputs/ai_cache/
+outputs/app_state.db
+outputs/errors.log
+scratch/
+outputs/settings.json
+outputs/*.parquet

@@ -1,0 +1,548 @@
+[
+ {
+  "complaint_id": "K01",
+  "client_id": "C9955805",
+  "complaint_date": "2026-10-10",
+  "text": "Утром увидел, что ночью, пока я спал, с карты прошла покупка на крупную сумму. Я ничего такого не делал.",
+  "schemes": [
+   {
+    "code": "night",
+    "description": "Операции ночью, когда клиент неактивен"
+   }
+  ],
+  "client_tx_total": 35,
+  "client_median_amount": 30280.0,
+  "window_tx": 9,
+  "related": [
+   {
+    "transaction_id": "T982797999632",
+    "timestamp": "2026-10-09 02:40:58",
+    "amount": 659330.0,
+    "type": "payment",
+    "status": "success",
+    "risk_score": 57.05,
+    "counterparty": "M721486",
+    "is_fraud": 1
+   }
+  ],
+  "found_by_model": 1,
+  "status": "confirmed_pattern"
+ },
+ {
+  "complaint_id": "K02",
+  "client_id": "C7616606",
+  "complaint_date": "2026-09-22",
+  "text": "Сначала заметила несколько мелких списаний по паре тысяч, подумала — ошибка. А потом с карты ушли крупные суммы.",
+  "schemes": [
+   {
+    "code": "card_testing",
+    "description": "Пробные мелкие списания перед крупными"
+   }
+  ],
+  "client_tx_total": 40,
+  "client_median_amount": 25050.0,
+  "window_tx": 16,
+  "related": [
+   {
+    "transaction_id": "T829307868951",
+    "timestamp": "2026-09-21 02:55:02",
+    "amount": 499127.0,
+    "type": "payment",
+    "status": "failed",
+    "risk_score": 85.66,
+    "counterparty": "M147153",
+    "is_fraud": 1
+   },
+   {
+    "transaction_id": "T577663406418",
+    "timestamp": "2026-09-21 02:43:22",
+    "amount": 771700.0,
+    "type": "payment",
+    "status": "success",
+    "risk_score": 83.11,
+    "counterparty": "M510331",
+    "is_fraud": 1
+   },
+   {
+    "transaction_id": "T642182820398",
+    "timestamp": "2026-09-21 03:08:04",
+    "amount": 583489.0,
+    "type": "payment",
+    "status": "success",
+    "risk_score": 81.85,
+    "counterparty": "M893017",
+    "is_fraud": 1
+   },
+   {
+    "transaction_id": "T463829605509",
+    "timestamp": "2026-09-21 02:03:22",
+    "amount": 1358.0,
+    "type": "payment",
+    "status": "success",
+    "risk_score": 63.34,
+    "counterparty": "M994087",
+    "is_fraud": 1
+   },
+   {
+    "transaction_id": "T946705531365",
+    "timestamp": "2026-09-21 02:01:49",
+    "amount": 2064.0,
+    "type": "payment",
+    "status": "success",
+    "risk_score": 58.16,
+    "counterparty": "M994087",
+    "is_fraud": 1
+   },
+   {
+    "transaction_id": "T277134323734",
+    "timestamp": "2026-09-21 02:00:31",
+    "amount": 2668.0,
+    "type": "payment",
+    "status": "success",
+    "risk_score": 53.09,
+    "counterparty": "M994087",
+    "is_fraud": 1
+   },
+   {
+    "transaction_id": "T717012733018",
+    "timestamp": "2026-09-21 02:00:03",
+    "amount": 4140.0,
+    "type": "payment",
+    "status": "success",
+    "risk_score": 50.56,
+    "counterparty": "M994087",
+    "is_fraud": 1
+   },
+   {
+    "transaction_id": "T854901149635",
+    "timestamp": "2026-09-21 01:55:51",
+    "amount": 4116.0,
+    "type": "payment",
+    "status": "failed",
+    "risk_score": 47.05,
+    "counterparty": "M994087",
+    "is_fraud": 0
+   }
+  ],
+  "found_by_model": 7,
+  "status": "confirmed_pattern"
+ },
+ {
+  "complaint_id": "K03",
+  "client_id": "C7809874",
+  "complaint_date": "2026-10-04",
+  "text": "Пришло уведомление об отказе в операции на огромную сумму, а потом прошли списания поменьше. Я в это время ничего не оплачивал.",
+  "schemes": [
+   {
+    "code": "fail_retry",
+    "description": "Отказ на крупную сумму, затем меньшие списания"
+   }
+  ],
+  "client_tx_total": 38,
+  "client_median_amount": 88567.0,
+  "window_tx": 15,
+  "related": [
+   {
+    "transaction_id": "T203955130946",
+    "timestamp": "2026-10-03 17:05:59",
+    "amount": 13715639.0,
+    "type": "payment",
+    "status": "success",
+    "risk_score": 66.35,
+    "counterparty": "M433395",
+    "is_fraud": 1
+   },
+   {
+    "transaction_id": "T330204105302",
+    "timestamp": "2026-10-03 17:09:27",
+    "amount": 3648069.0,
+    "type": "payment",
+    "status": "success",
+    "risk_score": 65.79,
+    "counterparty": "M433395",
+    "is_fraud": 1
+   },
+   {
+    "transaction_id": "T720924315737",
+    "timestamp": "2026-10-03 17:02:15",
+    "amount": 23545631.0,
+    "type": "payment",
+    "status": "failed",
+    "risk_score": 63.5,
+    "counterparty": "M433395",
+    "is_fraud": 1
+   },
+   {
+    "transaction_id": "T385783678935",
+    "timestamp": "2026-09-24 21:08:10",
+    "amount": 861372.0,
+    "type": "p2p",
+    "status": "success",
+    "risk_score": 31.97,
+    "counterparty": "C6026742",
+    "is_fraud": 0
+   },
+   {
+    "transaction_id": "T910418227941",
+    "timestamp": "2026-09-07 10:23:12",
+    "amount": 27278500.0,
+    "type": "payment",
+    "status": "success",
+    "risk_score": 31.16,
+    "counterparty": "M145027",
+    "is_fraud": 0
+   }
+  ],
+  "found_by_model": 3,
+  "status": "confirmed_pattern"
+ },
+ {
+  "complaint_id": "K04",
+  "client_id": "C7598919",
+  "complaint_date": "2026-11-02",
+  "text": "Списание в сервисе, которым я никогда в жизни не пользовался.",
+  "schemes": [
+   {
+    "code": "new_merchant",
+    "description": "Оплата в новом для клиента сервисе"
+   }
+  ],
+  "client_tx_total": 49,
+  "client_median_amount": 65591.5,
+  "window_tx": 13,
+  "related": [
+   {
+    "transaction_id": "T442769177259",
+    "timestamp": "2026-11-02 18:42:29",
+    "amount": 523700.0,
+    "type": "payment",
+    "status": "success",
+    "risk_score": 76.83,
+    "counterparty": "M416497",
+    "is_fraud": 1
+   },
+   {
+    "transaction_id": "T221340483426",
+    "timestamp": "2026-10-31 16:53:27",
+    "amount": 1006956.0,
+    "type": "p2p",
+    "status": "success",
+    "risk_score": 54.1,
+    "counterparty": "C2047580",
+    "is_fraud": 1
+   }
+  ],
+  "found_by_model": 2,
+  "status": "confirmed_pattern"
+ },
+ {
+  "complaint_id": "K05",
+  "client_id": "C7361646",
+  "complaint_date": "2026-10-26",
+  "text": "У меня украли телефон. Пока я добрался до банка и заблокировал карту, с неё перевели деньги незнакомому человеку и что-то оплатили.",
+  "schemes": [
+   {
+    "code": "stolen_device",
+    "description": "Кража устройства: серия переводов незнакомцу"
+   },
+   {
+    "code": "p2p_stranger",
+    "description": "Переводы незнакомому получателю"
+   }
+  ],
+  "client_tx_total": 92,
+  "client_median_amount": 46349.5,
+  "window_tx": 29,
+  "related": [
+   {
+    "transaction_id": "T714745412705",
+    "timestamp": "2026-10-26 09:14:52",
+    "amount": 505500.0,
+    "type": "p2p",
+    "status": "success",
+    "risk_score": 72.62,
+    "counterparty": "C6619766",
+    "is_fraud": 1
+   },
+   {
+    "transaction_id": "T103816495312",
+    "timestamp": "2026-10-26 09:24:39",
+    "amount": 232530.0,
+    "type": "p2p",
+    "status": "success",
+    "risk_score": 67.38,
+    "counterparty": "C6619766",
+    "is_fraud": 1
+   },
+   {
+    "transaction_id": "T162605485200",
+    "timestamp": "2026-10-26 09:28:38",
+    "amount": 202200.0,
+    "type": "p2p",
+    "status": "success",
+    "risk_score": 65.76,
+    "counterparty": "C6619766",
+    "is_fraud": 1
+   },
+   {
+    "transaction_id": "T844705059661",
+    "timestamp": "2026-10-17 21:17:58",
+    "amount": 434730.0,
+    "type": "p2p",
+    "status": "success",
+    "risk_score": 36.05,
+    "counterparty": "C7567344",
+    "is_fraud": 0
+   },
+   {
+    "transaction_id": "T778449394608",
+    "timestamp": "2026-10-26 10:18:51",
+    "amount": 134809.0,
+    "type": "payment",
+    "status": "success",
+    "risk_score": 35.3,
+    "counterparty": "M776847",
+    "is_fraud": 0
+   },
+   {
+    "transaction_id": "T599467435028",
+    "timestamp": "2026-10-20 16:11:29",
+    "amount": 6200.0,
+    "type": "payment",
+    "status": "success",
+    "risk_score": 33.43,
+    "counterparty": "M187088",
+    "is_fraud": 0
+   }
+  ],
+  "found_by_model": 3,
+  "status": "confirmed_pattern"
+ },
+ {
+  "complaint_id": "K06",
+  "client_id": "C9263367",
+  "complaint_date": "2026-09-23",
+  "text": "Позвонил «сотрудник банка», сказал, что мои деньги под угрозой, и попросил перевести их на «безопасный счёт». Я перевёл. Потом понял, что это мошенники.",
+  "schemes": [
+   {
+    "code": "social_engineering",
+    "description": "Социальная инженерия: «безопасный счёт»"
+   }
+  ],
+  "client_tx_total": 32,
+  "client_median_amount": 14850.0,
+  "window_tx": 11,
+  "related": [
+   {
+    "transaction_id": "T510367639900",
+    "timestamp": "2026-09-22 16:41:46",
+    "amount": 514599.0,
+    "type": "p2p",
+    "status": "success",
+    "risk_score": 74.81,
+    "counterparty": "C8793737",
+    "is_fraud": 1
+   }
+  ],
+  "found_by_model": 1,
+  "status": "confirmed_pattern"
+ },
+ {
+  "complaint_id": "K07",
+  "client_id": "C1732368",
+  "complaint_date": "2026-10-09",
+  "text": "Написали, что родственник попал в беду и срочно нужны деньги. Я переводила незнакомому человеку несколько раз, а родственник, оказалось, ни о чём не знает.",
+  "schemes": [
+   {
+    "code": "relative_scam",
+    "description": "Мошенничество «родственник в беде»: повторные переводы"
+   },
+   {
+    "code": "p2p_stranger",
+    "description": "Переводы незнакомому получателю"
+   }
+  ],
+  "client_tx_total": 14,
+  "client_median_amount": 185498.0,
+  "window_tx": 10,
+  "related": [
+   {
+    "transaction_id": "T921819721102",
+    "timestamp": "2026-10-09 16:04:39",
+    "amount": 3134100.0,
+    "type": "p2p",
+    "status": "success",
+    "risk_score": 70.65,
+    "counterparty": "C9605098",
+    "is_fraud": 1
+   },
+   {
+    "transaction_id": "T463537582179",
+    "timestamp": "2026-10-07 15:31:01",
+    "amount": 2729700.0,
+    "type": "p2p",
+    "status": "success",
+    "risk_score": 68.01,
+    "counterparty": "C9605098",
+    "is_fraud": 1
+   }
+  ],
+  "found_by_model": 2,
+  "status": "confirmed_pattern"
+ },
+ {
+  "complaint_id": "K08",
+  "client_id": "C9372754",
+  "complaint_date": "2026-10-10",
+  "text": "Меня уговорили перевести крупную сумму незнакомым людям несколькими частями, «чтобы не сработал лимит».",
+  "schemes": [
+   {
+    "code": "structuring",
+    "description": "Дробление крупной суммы на части"
+   },
+   {
+    "code": "p2p_stranger",
+    "description": "Переводы незнакомому получателю"
+   }
+  ],
+  "client_tx_total": 37,
+  "client_median_amount": 409455.0,
+  "window_tx": 17,
+  "related": [
+   {
+    "transaction_id": "T529060985568",
+    "timestamp": "2026-10-09 05:58:54",
+    "amount": 20118900.0,
+    "type": "p2p",
+    "status": "success",
+    "risk_score": 83.44,
+    "counterparty": "C2426830",
+    "is_fraud": 1
+   },
+   {
+    "transaction_id": "T148908283403",
+    "timestamp": "2026-10-09 07:43:46",
+    "amount": 20118900.0,
+    "type": "p2p",
+    "status": "success",
+    "risk_score": 83.33,
+    "counterparty": "C2426830",
+    "is_fraud": 1
+   },
+   {
+    "transaction_id": "T589551555264",
+    "timestamp": "2026-10-09 08:06:46",
+    "amount": 20118900.0,
+    "type": "p2p",
+    "status": "success",
+    "risk_score": 80.7,
+    "counterparty": "C2426830",
+    "is_fraud": 1
+   },
+   {
+    "transaction_id": "T654084125964",
+    "timestamp": "2026-10-09 07:22:26",
+    "amount": 20169450.0,
+    "type": "p2p",
+    "status": "success",
+    "risk_score": 79.21,
+    "counterparty": "C8818244",
+    "is_fraud": 1
+   },
+   {
+    "transaction_id": "T899823224456",
+    "timestamp": "2026-10-09 06:45:55",
+    "amount": 20169450.0,
+    "type": "p2p",
+    "status": "success",
+    "risk_score": 71.14,
+    "counterparty": "C8818244",
+    "is_fraud": 1
+   }
+  ],
+  "found_by_model": 5,
+  "status": "confirmed_pattern"
+ },
+ {
+  "complaint_id": "K09",
+  "client_id": "C8340843",
+  "complaint_date": "2026-10-27",
+  "text": "Оплатил заказ в новом интернет-магазине, товар так и не пришёл, магазин не отвечает.",
+  "schemes": [
+   {
+    "code": "scam_shop",
+    "description": "Недобросовестный новый магазин"
+   }
+  ],
+  "client_tx_total": 4,
+  "client_median_amount": 63847.0,
+  "window_tx": 1,
+  "related": [
+   {
+    "transaction_id": "T930003941273",
+    "timestamp": "2026-10-27 21:24:40",
+    "amount": 199700.0,
+    "type": "payment",
+    "status": "success",
+    "risk_score": 86.33,
+    "counterparty": "M755114",
+    "is_fraud": 1
+   }
+  ],
+  "found_by_model": 1,
+  "status": "confirmed_pattern"
+ },
+ {
+  "complaint_id": "K10",
+  "client_id": "C4813335",
+  "complaint_date": "2026-09-03",
+  "text": "В выписке операции, которые я, кажется, не делала: покупки там, где я ни разу не была, и перевод незнакомому человеку. Выглядит почти как мои обычные траты, поэтому заметила не сразу.",
+  "schemes": [
+   {
+    "code": "new_merchant",
+    "description": "Оплата в новом для клиента сервисе"
+   },
+   {
+    "code": "p2p_stranger",
+    "description": "Переводы незнакомому получателю"
+   }
+  ],
+  "client_tx_total": 211,
+  "client_median_amount": 20220.0,
+  "window_tx": 80,
+  "related": [
+   {
+    "transaction_id": "T528723774350",
+    "timestamp": "2026-08-05 11:33:32",
+    "amount": 279900.0,
+    "type": "payment",
+    "status": "success",
+    "risk_score": 44.96,
+    "counterparty": "M452945",
+    "is_fraud": 0
+   },
+   {
+    "transaction_id": "T909821899711",
+    "timestamp": "2026-09-02 18:52:42",
+    "amount": 363200.0,
+    "type": "payment",
+    "status": "success",
+    "risk_score": 44.59,
+    "counterparty": "M674180",
+    "is_fraud": 0
+   },
+   {
+    "transaction_id": "T451035617714",
+    "timestamp": "2026-08-10 15:29:59",
+    "amount": 808800.0,
+    "type": "p2p",
+    "status": "success",
+    "risk_score": 43.05,
+    "counterparty": "C8804695",
+    "is_fraud": 0
+   }
+  ],
+  "found_by_model": 0,
+  "status": "needs_review"
+ }
+]
