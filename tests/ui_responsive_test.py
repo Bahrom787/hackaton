@@ -4,7 +4,11 @@ import asyncio, sys
 from playwright.async_api import async_playwright
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8000"
-PAGES = ["/", "/transactions", "/transactions/T577663406418", "/clients", "/merchants", "/network", "/complaints", "/assistant", "/alerts", "/settings"]
+import json, urllib.request
+_dash = json.load(urllib.request.urlopen(BASE + "/api/dashboard"))
+DEMO = {1: "T577663406418", 2: "T657321262601"}.get(_dash.get("stage", 1), "T577663406418")
+FIRST_DIGIT = f"{_dash['suspicious']:,}".replace(",", " ")[0]
+PAGES = ["/", "/transactions", f"/transactions/{DEMO}", "/clients", "/merchants", "/network", "/complaints", "/assistant", "/alerts", "/settings"]
 WIDTHS = [320, 375, 768, 1024, 1280, 1440, 1920, 2560]
 res = []
 def ok(name, cond, info=""): res.append((name, bool(cond), info))
@@ -52,8 +56,8 @@ async def main():
         await pg.goto(BASE + "/"); await pg.wait_for_timeout(1800)
         await pg.keyboard.press("/")
         ok("'/' focuses global search", await pg.evaluate("document.activeElement.getAttribute('role') === null && document.activeElement.closest('.search') !== null"))
-        await pg.keyboard.type("t577663406418"); await pg.keyboard.press("Enter"); await pg.wait_for_timeout(1800)
-        ok("search by transaction ID", pg.url.endswith("/transactions/T577663406418") and await pg.locator("text=Оценка риска").count() > 0)
+        await pg.keyboard.type(DEMO.lower()); await pg.keyboard.press("Enter"); await pg.wait_for_timeout(1800)
+        ok("search by transaction ID", pg.url.endswith(f"/transactions/{DEMO}") and await pg.locator("text=Оценка риска").count() > 0)
         await pg.fill(".search input", "C7616606"); await pg.press(".search input", "Enter"); await pg.wait_for_timeout(1600)
         ok("search by client ID", pg.url.endswith("/clients/C7616606"))
         await pg.goto(BASE + "/transactions/T000000000000"); await pg.wait_for_timeout(1500)
@@ -86,7 +90,7 @@ async def main():
         long_anims = await pg.evaluate("document.getAnimations().filter(a => (a.effect?.getTiming().duration||0) > 50).length")
         ok("prefers-reduced-motion: no long animations", long_anims == 0, long_anims)
         hero = await pg.inner_text(".hero h2")
-        ok("reduced motion: ticker shows final value", "6" in hero and "операций" in hero)
+        ok("reduced motion: ticker shows final value", FIRST_DIGIT in hero and "операций" in hero)
         await ctx.close()
 
         ok("no JS errors", not errs, errs[:3])

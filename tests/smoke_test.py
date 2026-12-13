@@ -49,8 +49,9 @@ f = get("/api/transactions", params={"type": "p2p", "status": "failed", "size": 
 check("filter type+status", all(x["type"] == "p2p" and x["status"] == "failed" for x in f["items"]))
 f = get("/api/transactions", params={"min_amount": 1_000_000, "max_amount": 2_000_000, "size": 50}).json()
 check("filter amount", all(1_000_000 <= x["amount"] <= 2_000_000 for x in f["items"]))
-f = get("/api/transactions", params={"date_from": "2026-09-21", "date_to": "2026-09-21", "size": 50}).json()
-check("filter period", f["total"] > 0 and all(x["timestamp"].startswith("2026-09-21") for x in f["items"]))
+DAY = {1: "2026-09-21", 2: "2026-11-20"}.get(d.get("stage", 1), "2026-09-21")
+f = get("/api/transactions", params={"date_from": DAY, "date_to": DAY, "size": 50}).json()
+check("filter period", f["total"] > 0 and all(x["timestamp"].startswith(DAY) for x in f["items"]))
 f = get("/api/transactions", params={"sort": "amount", "order": "asc", "size": 20}).json()
 a = [x["amount"] for x in f["items"]]
 check("sort amount asc", a == sorted(a))
@@ -117,7 +118,7 @@ get("/api/analysis/status"); get("/api/logs"); get("/api/meta/components")
 # CSV
 r = get("/api/export")
 sub = pd.read_csv(io.BytesIO(r.content))
-ids = pd.read_csv("data/stage1/transactions.csv", usecols=["transaction_id"])["transaction_id"]
+ids = pd.read_csv(f"data/stage{d.get('stage', 1)}/transactions.csv", usecols=["transaction_id"])["transaction_id"]
 check("csv columns", list(sub.columns) == ["transaction_id", "is_fraud"])
 check("csv all ids", len(sub) == len(ids) and set(sub.transaction_id) == set(ids))
 check("csv no dup/nan", sub.transaction_id.is_unique and not sub.isna().any().any())

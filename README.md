@@ -2,6 +2,20 @@
 
 IHL Hackathon 2026. Гибридная система без разметки: поведенческие правила + Isolation Forest + графовый анализ (NetworkX) + распространение риска по эпизодам + AI-объяснения. Каждой операции присваивается Risk Score 0–100 и один из трёх уровней риска; формируется итоговый CSV `transaction_id,is_fraud`.
 
+## Результаты (финальная сдача — этап 2)
+
+Официального F2 у команды нет: разметки нет, метрику считают организаторы.
+
+| | Этап 2 (сдача) | Этап 1 |
+|---|---|---|
+| Операций | 98 470 (10–30 ноября 2026) | 454 883 |
+| Подозрительный (блокировка, `is_fraud = 1`) | 1 420 (1,44%) | 6 513 (1,43%) |
+| Простой (SMS-подтверждение) | 2 507 | 12 871 |
+| Лёгкий | 94 543 | 435 499 |
+| Файл | `outputs/team_clickguard_stage2.csv` | `outputs/team_clickguard_stage1.csv` |
+
+Анализ данных этапа 2 и диагностика решения: `python scripts/analyze_stage2.py`, `python scripts/stage2_diagnostics.py` → `outputs/stage2_analysis/`. Дрейфа между этапами нет (PSI ≤ 0,002), новых клиентов 137, новых магазинов 20. Подробно — [DEFENSE.md](DEFENSE.md).
+
 ## Быстрый старт
 
 Требуется Python 3.10+ и Node.js 18+ (Node нужен только для сборки фронтенда).
@@ -92,6 +106,8 @@ React + Vite + CSS (без Tailwind). Все токены — в `frontend/src/s
 python scripts/check_ai.py                   # проверить ключ AI API организаторов (.env)
 python scripts/check_stage2.py [--run]       # проверить файлы data/stage2/ и обработать этап 2
 python scripts/check_submission.py outputs/team_clickguard_stage2.csv   # проверить формат итогового CSV
+python scripts/analyze_stage2.py             # сравнение данных этапов 1 и 2, дрейф
+python scripts/stage2_diagnostics.py         # из чего состоят блокировки этапа 2
 bash scripts/make_release.sh                 # собрать архив для сдачи
 ```
 

@@ -38,7 +38,7 @@ print("OK: AI API подключается. Перезапустите backend, 
 try:
     h = httpx.get("http://localhost:8000/api/health", timeout=5).json()
     print(f"\nBackend: AI configured = {h['ai']['configured']}, model = {h['ai']['model']}")
-    e = httpx.post("http://localhost:8000/api/ai/explain", json={"transaction_id": "T577663406418"}, timeout=90).json()
+    e = httpx.post("http://localhost:8000/api/ai/explain", json={"transaction_id": httpx.get("http://localhost:8000/api/transactions", params={"level": "suspicious", "size": 1}, timeout=30).json()["items"][0]["transaction_id"]}, timeout=90).json()
     print(f"Объяснение через backend: source = {e['source']} (ai — от модели, local-rules — резерв)\n  {e['explanation'][:200]}")
     if e["source"] != "ai":
         h = httpx.get("http://localhost:8000/api/health", timeout=5).json()

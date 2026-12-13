@@ -7,7 +7,8 @@ load_dotenv(ROOT / ".env")
 SETTINGS_FILE = ROOT / "outputs" / "settings.json"
 
 DEFAULTS = {
-    "stage": int(os.getenv("STAGE", "1")),
+    # финальная сдача — по этапу 2: если его данные на месте, он открывается по умолчанию
+    "stage": int(os.getenv("STAGE", "2" if (ROOT / "data" / "stage2" / "transactions.csv").exists() else "1")),
     "team": os.getenv("TEAM_NAME", "clickguard"),
     "t_review": float(os.getenv("RISK_REVIEW_THRESHOLD", "30")),
     "t_fraud": float(os.getenv("RISK_FRAUD_THRESHOLD", "50")),

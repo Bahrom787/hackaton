@@ -9,6 +9,6 @@ for s in 2 1; do [ -f "outputs/team_${TEAM}_stage${s}.csv" ] && python3 scripts/
 NAME=clickguard-ai_submission
 OUT="$(cd .. && pwd)/${NAME}.zip"
 rm -f "$OUT"
-zip -rq "$OUT" . -x "frontend/node_modules/*" "scratch/*" "*/__pycache__/*" ".env" ".venv/*" "venv/*" "outputs/ai_cache/*" "outputs/app_state.db" "outputs/errors.log" "outputs/settings.json" "outputs/*.parquet" "outputs/experiments/*" ".git/*" "backup/*"
+zip -rq "$OUT" . -x "frontend/node_modules/*" "scratch/*" "*/__pycache__/*" ".env" ".venv/*" "venv/*" "outputs/ai_cache/*" "outputs/app_state.db" "outputs/errors.log" "outputs/settings.json" "outputs/*.parquet" "outputs/experiments/*" ".git/*" "backup/*" "outputs/team_badname_*"
 cp outputs/team_${TEAM}_stage*.csv "$(dirname "$OUT")/" 2>/dev/null || true
 echo "Готово: $OUT ($(du -h "$OUT" | cut -f1))"
