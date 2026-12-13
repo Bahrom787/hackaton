@@ -14,7 +14,7 @@ IHL Hackathon 2026. Гибридная система без разметки: �
 | Лёгкий | 94 543 | 435 499 |
 | Файл | `outputs/team_clickguard_stage2.csv` | `outputs/team_clickguard_stage1.csv` |
 
-Анализ данных этапа 2 и диагностика решения: `python scripts/analyze_stage2.py`, `python scripts/stage2_diagnostics.py` → `outputs/stage2_analysis/`. Дрейфа между этапами нет (PSI ≤ 0,002), новых клиентов 137, новых магазинов 20. Подробно — [DEFENSE.md](DEFENSE.md).
+Анализ данных этапа 2 и диагностика решения: `python scripts/analyze_stage2.py`, `python scripts/stage2_diagnostics.py` → `outputs/stage2_analysis/`. Дрейфа между этапами нет (PSI ≤ 0,002), новых клиентов 137, новых магазинов 20. Подробно — [DEFENSE.md](DEFENSE.md). Презентация: [docs/ClickGuard_AI_presentation.pdf](docs/ClickGuard_AI_presentation.pdf), скриншоты — [docs/screenshots/](docs/screenshots/).
 
 ## Быстрый старт
 
