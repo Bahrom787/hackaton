@@ -1,14 +1,25 @@
+# секреты и окружение
 .env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*.json
+venv/
+.venv/
+env/
+
+# зависимости и сборочный мусор
+node_modules/
 __pycache__/
 *.pyc
-node_modules/
-outputs/ai_cache/
-outputs/app_state.db
-outputs/errors.log
+.ipynb_checkpoints/
+.DS_Store
+*.log
+
+# рабочие файлы расследования (содержат ID операций из жалоб — это ответы)
 scratch/
-outputs/settings.json
-# ответы не публикуются (правило ТЗ: нельзя обмениваться ответами между командами)
-outputs/*.csv
-outputs/experiments/
+
+# результаты запуска: ответы не публикуются (правило ТЗ: нельзя обмениваться ответами между командами)
 outputs/*
 !outputs/.gitkeep
