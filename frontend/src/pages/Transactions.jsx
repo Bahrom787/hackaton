@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Search, Download, Eye, RotateCcw } from "lucide-react";
 import { api } from "../services/api";
-import { Card, Level, Score, Pager, Loading, ErrorBox, SortTh, fmt, dt } from "../components/ui";
+import { Card, Level, Score, Pager, Loading, ErrorBox, Empty, SortTh, fmt, dt } from "../components/ui";
 
 const EMPTY = { q: "", client: "", min_amount: "", max_amount: "", date_from: "", date_to: "", level: "", type: "", status: "" };
 
@@ -76,7 +76,7 @@ export default function Transactions() {
                     <SortTh k="risk_score" label="Risk Score" {...sort} onSort={onSort} />
                     <th>Уровень</th>
                     <th>Fraud</th>
-                    <th />
+                    <th><span className="sr-only">Действия</span></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -84,7 +84,7 @@ export default function Transactions() {
                     <tr key={t.transaction_id} className="click" onClick={() => nav(`/transactions/${t.transaction_id}`)}>
                       <td className="mono">{t.transaction_id}</td>
                       <td>{dt(t.timestamp)}</td>
-                      <td className="mono"><a onClick={(e) => { e.stopPropagation(); nav(`/clients/${t.client_id}`); }}>{t.client_id}</a></td>
+                      <td className="mono"><Link to={`/clients/${t.client_id}`} onClick={(e) => e.stopPropagation()}>{t.client_id}</Link></td>
                       <td className="mono">{t.cp}</td>
                       <td className="num"><b>{fmt(t.amount)}</b></td>
                       <td>{t.type === "p2p" ? "P2P" : "Оплата"}</td>
@@ -95,7 +95,7 @@ export default function Transactions() {
                       <td><button className="btn sm"><Eye size={13} /> Детали</button></td>
                     </tr>
                   ))}
-                  {!data.items.length && <tr><td colSpan={11} className="empty">Ничего не найдено</td></tr>}
+                  {!data.items.length && <tr><td colSpan={11}><Empty title="Операции не найдены" hint="Измените условия поиска или сбросьте фильтры" action={<button className="btn sm" onClick={reset}><RotateCcw size={13} /> Сбросить фильтры</button>} /></td></tr>}
                 </tbody>
               </table>
             </div>

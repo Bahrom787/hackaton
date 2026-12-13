@@ -35,7 +35,7 @@ export default function Assistant() {
   };
 
   return (
-    <div className="grid g-21" style={{ gridTemplateColumns: "1fr 300px" }}>
+    <div className="grid g-21">
       <Card bodyClass="chat" title="AI-ассистент аналитика" icon={Bot}>
         <div className="msgs">
           {msgs.map((m, i) => (
@@ -52,12 +52,12 @@ export default function Assistant() {
           <div ref={end} />
         </div>
         <form className="chat-in" onSubmit={(e) => { e.preventDefault(); ask(); }}>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Задайте вопрос о данных и результатах анализа…" />
-          <button className="btn primary" disabled={busy}><Send size={14} /> Спросить</button>
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Задайте вопрос о данных и результатах анализа…" aria-label="Вопрос ассистенту" />
+          <button className="btn primary" disabled={busy || !q.trim()} data-loading={busy}><Send size={14} /> Спросить</button>
         </form>
       </Card>
       <Card title="Примеры вопросов">
-        {EXAMPLES.map((e) => <button key={e} className="btn" style={{ width: "100%", justifyContent: "flex-start", whiteSpace: "normal", textAlign: "left", marginBottom: 8 }} onClick={() => ask(e)}>{e}</button>)}
+        <div className="prompt-list">{EXAMPLES.map((e) => <button key={e} className="btn outline" onClick={() => ask(e)} disabled={busy}>{e}</button>)}</div>
       </Card>
     </div>
   );

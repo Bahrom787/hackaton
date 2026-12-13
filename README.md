@@ -80,6 +80,12 @@ Dashboard (KPI, 7 графиков, проверка CSV) · Транзакци�
 
 **Click-оповещение (демо):** кнопка «Демо Click» в шапке, кнопки на странице «Уведомления» (включая «Поток операций») или «Отправить в Click» в карточке операции. Backend создаёт уведомление и передаёт его во frontend через Server-Sent Events (`/api/click/events`); появляется окно мобильного приложения: «Это были вы?», сумма, дата, уровень риска, объяснение, «Да, это я» / «Нет, это не я». Для уровня «Простой» — ввод SMS-кода (демо-код показывается на экране). Ответ клиента меняет статус уведомления и проверки операции. Реальный шлюз Click не подключается.
 
+## Интерфейс и дизайн-система
+
+React + Vite + CSS (без Tailwind). Все токены — в `frontend/src/styles/app.css`: цвета для светлой и тёмной темы, шрифты Manrope (заголовки) и Inter (текст), шкала отступов 4 px, скругления, тени, z-index, длительности анимаций. Иконки — только Lucide.
+
+Эффекты адаптированы на чистом CSS/React из Magic UI (Number Ticker, Border Beam вокруг Click-оповещения, Dot Pattern, Blur Fade, Bento Grid), React Bits (Spotlight Card) и Uiverse (переключатель темы). Есть toast-уведомления, скелетоны, пустые состояния и ошибки с повтором, мобильное меню с управлением фокусом, поиск по ID (`/` — фокус на поиск), поддержка `prefers-reduced-motion`. Страницы и графики загружаются лениво; сервер сжимает ответы (gzip) и кэширует статику.
+
 ## Тесты и эксперименты
 
 ```bash
@@ -87,6 +93,7 @@ python tests/test_features.py               # окна против перебо
 uvicorn backend.main:app --port 8000 &       # затем, при работающем сервере:
 python tests/smoke_test.py                   # 115 проверок API, Click/SSE, CSV
 python tests/ui_test.py                      # 24 проверки интерфейса (нужен playwright + chromium)
+python tests/ui_responsive_test.py           # 22 проверки: 10 страниц × 8 ширин без гориз. скролла, меню, поиск, toast, клавиатура, reduced motion
 python experiments.py                        # пороги 35–75, baseline, Isolation Forest, варианты сети, абляция → outputs/experiments/
 ```
 

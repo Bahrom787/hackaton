@@ -1,165 +1,79 @@
-import { useNavigate } from "react-router-dom";
-import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid, BarChart, Bar, PieChart, Pie, Cell, LineChart, Line, Legend } from "recharts";
-import { Activity, ShieldCheck, ShieldAlert, ShieldQuestion, Wallet, Users, Store, Bell, Server, Bot, Flag, Clock, AlertTriangle, FileCheck2, Share2 } from "lucide-react";
+import { Suspense, lazy } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { Activity, ShieldAlert, Wallet, Users, Store, Bell, Server, Bot, Flag, Clock, ArrowRight, Smartphone, Download } from "lucide-react";
 import { api } from "../services/api";
-import { Card, Kpi, Loading, ErrorBox, useApi, fmt, short, COLORS, tooltipStyle, dt } from "../components/ui";
+import { Kpi, Loading, ErrorBox, NumberTicker, Skeleton, useApi, fmt, short, COLORS, dt } from "../components/ui";
 
-const ax = { fontSize: 11, fill: "var(--muted)" };
+const DashboardCharts = lazy(() => import("./DashboardCharts"));
 
-export default function Dashboard() {
-  const { data: d, error, loading } = useApi(() => api.dashboard(), []);
+export default function Dashboard({ onDemoClick }) {
+  // данные дашборда запрашиваются ещё до загрузки JS страницы (см. main.jsx) — так быстрее первый экран
+  const { data: d, error, loading, reload } = useApi(() => {
+    const pre = window.__cgDashboard; window.__cgDashboard = null;
+    return pre || api.dashboard();
+  }, []);
   const nav = useNavigate();
-  if (loading && !d) return <Loading text="Загружаю результаты анализа…" />;
-  if (error) return <ErrorBox error={error} />;
-  const pie = [
-    { name: "Лёгкий", key: "low", value: d.safe },
-    { name: "Простой", key: "review", value: d.review },
-    { name: "Подозрительный", key: "suspicious", value: d.suspicious },
-  ];
-  const share = (x) => `${fmt((100 * x) / d.total_tx, 2)}%`;
+  if (loading && !d) return <Loading variant="grid" text="Загружаю результаты анализа…" />;
+  if (error) return <ErrorBox error={error} onRetry={reload} />;
+  const pct = (x) => (100 * x) / d.total_tx;
+  const share = (x) => `${fmt(pct(x), 2)}%`;
+
   return (
     <>
-      <div className="grid g4">
-        <Kpi icon={Activity} label="Всего транзакций" value={fmt(d.total_tx)} hint={`${dt(d.period.from).slice(0, 10)} — ${dt(d.period.to).slice(0, 10)}`} accent={COLORS.primary} />
-        <Kpi icon={ShieldCheck} label="Безопасные (Лёгкий)" value={fmt(d.safe)} hint={share(d.safe)} accent={COLORS.low} />
-        <Kpi icon={ShieldQuestion} label="Требуют проверки (Простой)" value={fmt(d.review)} hint={`${share(d.review)} · SMS/Push`} accent={COLORS.review} />
-        <Kpi icon={ShieldAlert} label="Подозрительные (блок)" value={fmt(d.suspicious)} hint={`${share(d.suspicious)} · is_fraud = 1`} accent={COLORS.suspicious} />
-        <Kpi icon={Wallet} label="Сумма операций" value={short(d.total_amount)} hint="сум, с комиссией" />
-        <Kpi icon={AlertTriangle} label="Сумма подозрительных" value={short(d.suspicious_amount)} hint={`${fmt((100 * d.suspicious_amount) / d.total_amount, 1)}% объёма`} accent={COLORS.suspicious} />
-        <Kpi icon={Users} label="Клиенты" value={fmt(d.clients)} hint={`с подозрит. операциями: ${fmt(d.clients_flagged)}`} />
-        <Kpi icon={Store} label="Магазины" value={fmt(d.merchants)} hint={`отказов (failed): ${fmt(d.failed_tx)}`} />
-      </div>
-
-      <div className="grid g4 mt">
-        <Kpi icon={Bell} label="Активные уведомления" value={fmt(d.active_alerts)} hint="ожидают обработки" accent={COLORS.suspicious} />
-        <Kpi icon={Server} label="Статус системы" value={d.job?.running ? "Анализ…" : "Работает"} hint={d.job?.running ? `${d.job.message} ${d.job.progress}%` : `анализ за ${d.elapsed_s ?? "—"} с`} accent={COLORS.low} />
-        <Kpi icon={Bot} label="AI API" value={d.ai?.configured ? "Подключён" : "Резервный режим"} hint={d.ai?.configured ? `${d.ai.model} · вызовов ${d.ai.calls}` : "объяснения строятся локально"} accent={d.ai?.configured ? COLORS.low : COLORS.review} />
-        <Kpi icon={Flag} label="Этап хакатона" value={`Этап ${d.stage}`} hint={`Пороги: проверка ≥ ${d.thresholds.review}, блок ≥ ${d.thresholds.fraud}`} />
-      </div>
-
-      <div className="grid g-21 mt">
-        <Card title="Операции по дням" sub="по уровням риска" icon={Activity}>
-          <ResponsiveContainer width="100%" height={260}>
-            <AreaChart data={d.by_day}>
-              <CartesianGrid stroke="var(--line)" vertical={false} />
-              <XAxis dataKey="date" tick={ax} tickFormatter={(v) => v.slice(5)} minTickGap={24} />
-              <YAxis tick={ax} width={44} />
-              <Tooltip {...tooltipStyle} />
-              <Legend wrapperStyle={{ fontSize: 12 }} />
-              <Area type="monotone" dataKey="low" name="Лёгкий" stackId="1" stroke={COLORS.low} fill={COLORS.low} fillOpacity={0.18} />
-              <Area type="monotone" dataKey="review" name="Простой" stackId="1" stroke={COLORS.review} fill={COLORS.review} fillOpacity={0.35} />
-              <Area type="monotone" dataKey="suspicious" name="Подозрительный" stackId="1" stroke={COLORS.suspicious} fill={COLORS.suspicious} fillOpacity={0.5} />
-            </AreaChart>
-          </ResponsiveContainer>
-        </Card>
-        <Card title="Распределение по уровням риска" icon={ShieldCheck}>
-          <ResponsiveContainer width="100%" height={260}>
-            <PieChart>
-              <Pie data={pie} dataKey="value" nameKey="name" innerRadius={62} outerRadius={96} paddingAngle={2}
-                   onClick={(e) => nav(`/transactions?level=${e.key}`)} style={{ cursor: "pointer" }}>
-                {pie.map((p) => <Cell key={p.key} fill={COLORS[p.key]} />)}
-              </Pie>
-              <Tooltip {...tooltipStyle} formatter={(v) => fmt(v)} />
-              <Legend wrapperStyle={{ fontSize: 12 }} />
-            </PieChart>
-          </ResponsiveContainer>
-        </Card>
-      </div>
-
-      <div className="grid g2 mt">
-        <Card title="Динамика подозрительной активности" sub="количество и сумма заблокированных операций" icon={ShieldAlert}>
-          <ResponsiveContainer width="100%" height={240}>
-            <LineChart data={d.by_day}>
-              <CartesianGrid stroke="var(--line)" vertical={false} />
-              <XAxis dataKey="date" tick={ax} tickFormatter={(v) => v.slice(5)} minTickGap={24} />
-              <YAxis yAxisId="l" tick={ax} width={36} />
-              <YAxis yAxisId="r" orientation="right" tick={ax} width={52} tickFormatter={short} />
-              <Tooltip {...tooltipStyle} formatter={(v, n) => (n === "Сумма, сум" ? fmt(v) : v)} />
-              <Legend wrapperStyle={{ fontSize: 12 }} />
-              <Line yAxisId="l" type="monotone" dataKey="suspicious" name="Операций" stroke={COLORS.suspicious} dot={false} strokeWidth={2} />
-              <Line yAxisId="r" type="monotone" dataKey="suspicious_amount" name="Сумма, сум" stroke={COLORS.primary} dot={false} strokeWidth={1.5} strokeDasharray="4 3" />
-            </LineChart>
-          </ResponsiveContainer>
-        </Card>
-        <Card title="Распределение Risk Score" sub="лог-шкала" icon={Activity}>
-          <ResponsiveContainer width="100%" height={240}>
-            <BarChart data={d.risk_hist}>
-              <CartesianGrid stroke="var(--line)" vertical={false} />
-              <XAxis dataKey="bin" tick={ax} interval={1} />
-              <YAxis tick={ax} scale="log" domain={[1, "auto"]} allowDataOverflow width={44} tickFormatter={short} />
-              <Tooltip {...tooltipStyle} formatter={(v) => fmt(v)} />
-              <Bar dataKey="count" name="Операций" radius={[3, 3, 0, 0]}>
-                {d.risk_hist.map((b) => <Cell key={b.bin} fill={b.from >= d.thresholds.fraud ? COLORS.suspicious : b.from >= d.thresholds.review ? COLORS.review : COLORS.low} />)}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </Card>
-      </div>
-
-      <div className="grid g2 mt">
-        <Card title="Операции по времени суток" icon={Clock}>
-          <ResponsiveContainer width="100%" height={230}>
-            <BarChart data={d.by_hour}>
-              <CartesianGrid stroke="var(--line)" vertical={false} />
-              <XAxis dataKey="hour" tick={ax} />
-              <YAxis yAxisId="l" tick={ax} width={44} tickFormatter={short} />
-              <YAxis yAxisId="r" orientation="right" tick={ax} width={36} />
-              <Tooltip {...tooltipStyle} formatter={(v) => fmt(v)} />
-              <Legend wrapperStyle={{ fontSize: 12 }} />
-              <Bar yAxisId="l" dataKey="low" name="Все (лёгкий)" fill={COLORS.primary} fillOpacity={0.35} />
-              <Bar yAxisId="r" dataKey="suspicious" name="Подозрительные (правая ось)" fill={COLORS.suspicious} />
-            </BarChart>
-          </ResponsiveContainer>
-        </Card>
-        <Card title="Операции по типам" icon={ArrowIcon}>
-          <ResponsiveContainer width="100%" height={230}>
-            <BarChart data={d.by_type} layout="vertical">
-              <CartesianGrid stroke="var(--line)" horizontal={false} />
-              <XAxis type="number" tick={ax} tickFormatter={short} />
-              <YAxis type="category" dataKey="type" tick={ax} width={70} tickFormatter={(t) => (t === "p2p" ? "P2P-перевод" : "Оплата")} />
-              <Tooltip {...tooltipStyle} formatter={(v) => fmt(v)} />
-              <Legend wrapperStyle={{ fontSize: 12 }} />
-              <Bar dataKey="low" name="Лёгкий" stackId="a" fill={COLORS.low} />
-              <Bar dataKey="review" name="Простой" stackId="a" fill={COLORS.review} />
-              <Bar dataKey="suspicious" name="Подозрительный" stackId="a" fill={COLORS.suspicious} />
-            </BarChart>
-          </ResponsiveContainer>
-        </Card>
-      </div>
-
-      <div className="grid g-21 mt">
-        <Card title="Наиболее значимые обнаруженные аномалии" sub="сигналы, сработавшие в подозрительных операциях" icon={AlertTriangle} bodyClass="card-b">
-          <ResponsiveContainer width="100%" height={330}>
-            <BarChart data={d.anomalies.filter((a) => a.count > 0)} layout="vertical" margin={{ left: 10 }}>
-              <CartesianGrid stroke="var(--line)" horizontal={false} />
-              <XAxis type="number" tick={ax} />
-              <YAxis type="category" dataKey="description" tick={{ ...ax, fontSize: 10.5 }} width={290} />
-              <Tooltip {...tooltipStyle} formatter={(v) => fmt(v)} />
-              <Bar dataKey="count" name="Операций" fill={COLORS.suspicious} radius={[0, 3, 3, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </Card>
-        <Card title="Итоговый CSV" icon={FileCheck2}>
-          <dl className="kv">
-            <dt>Файл</dt><dd className="mono">{d.submission}</dd>
-            <dt>Строк</dt><dd>{fmt(d.check?.rows)}</dd>
-            <dt>is_fraud = 1</dt><dd>{fmt(d.check?.fraud)}</dd>
-            <dt>Столбцы</dt><dd>{d.check?.columns_ok ? "✓ transaction_id,is_fraud" : "✗"}</dd>
-            <dt>Все ID на месте</dt><dd>{d.check?.all_ids_present ? "✓" : "✗"}</dd>
-            <dt>Пропуски / дубли</dt><dd>{d.check?.no_missing && d.check?.no_duplicates ? "✓ нет" : "✗"}</dd>
-            <dt>Последний анализ</dt><dd>{dt(d.last_analysis)}</dd>
-            <dt>Групп в графе</dt><dd><a href="/network">{fmt(d.rings)} <Share2 size={12} /></a></dd>
-          </dl>
-          <div className="row mt">
-            <a className="btn primary" href={api.exportUrl()}>Скачать CSV</a>
-            <span className={`badge ${d.check?.valid ? "b-low" : "b-suspicious"}`}>{d.check?.valid ? "Формат корректен" : "Ошибка формата"}</span>
+      {/* Hero: the one number that matters + actions */}
+      <section className="hero reveal" aria-labelledby="hero-title">
+        <div className="hero-dots" aria-hidden="true" />
+        <div className="hero-grid">
+          <div>
+            <span className="eyebrow"><span className="dot live" style={{ background: "var(--accent)", color: "var(--accent)" }} aria-hidden="true" />
+              Этап {d.stage} · {dt(d.period.from).slice(0, 10)} — {dt(d.period.to).slice(0, 10)}</span>
+            <h2 id="hero-title"><span className="hl"><NumberTicker value={d.suspicious} /></span> операций заблокировано</h2>
+            <p className="lead">
+              Из {fmt(d.total_tx)} проанализированных операций ({share(d.suspicious)}) на {short(d.suspicious_amount)} сум.
+              Ещё {fmt(d.review)} отправлены на подтверждение по SMS. Решения объясняет ИИ, клиент получает оповещение в Click.
+            </p>
+            <div className="hero-actions">
+              <Link className="btn primary" to="/transactions?level=suspicious">Открыть подозрительные <ArrowRight size={15} /></Link>
+              <button className="btn" onClick={onDemoClick}><Smartphone size={15} /> Демо Click-оповещения</button>
+              <a className="btn ghost" href={api.exportUrl()} download><Download size={15} /> Итоговый CSV</a>
+            </div>
           </div>
-        </Card>
+          <dl className="facts" aria-label="Состояние системы">
+            <div><dt><Server size={12} />Система</dt><dd style={{ color: d.job?.running ? "var(--warning)" : "var(--success)" }}>{d.job?.running ? `Анализ ${d.job.progress}%` : "Работает"}</dd></div>
+            <div><dt><Bot size={12} />AI API</dt><dd>{d.ai?.configured ? d.ai.model : "Резервный режим"}</dd></div>
+            <div><dt><Clock size={12} />Последний анализ</dt><dd>{dt(d.last_analysis).slice(5, 16)} · {d.elapsed_s ?? "—"} с</dd></div>
+            <div><dt><Flag size={12} />Пороги</dt><dd>проверка ≥ {d.thresholds.review} · блок ≥ {d.thresholds.fraud}</dd></div>
+            <div><dt><Users size={12} />Клиенты</dt><dd>{fmt(d.clients)} <span className="muted" style={{ fontWeight: 500 }}>· затронуто {fmt(d.clients_flagged)}</span></dd></div>
+            <div><dt><Store size={12} />Магазины</dt><dd>{fmt(d.merchants)}</dd></div>
+          </dl>
+        </div>
+        <div className="riskbar" role="img" aria-label={`Лёгкий ${share(d.safe)}, Простой ${share(d.review)}, Подозрительный ${share(d.suspicious)}`}>
+          <span style={{ flex: Math.max(pct(d.safe), 0.5), background: COLORS.low }} />
+          <span style={{ flex: Math.max(pct(d.review), 0.8), background: COLORS.review, animationDelay: "120ms" }} />
+          <span style={{ flex: Math.max(pct(d.suspicious), 0.8), background: COLORS.suspicious, animationDelay: "240ms" }} />
+        </div>
+        <div className="riskbar-legend">
+          <span><i className="dot" style={{ background: COLORS.low }} />Лёгкий <b>{fmt(d.safe)}</b> · {share(d.safe)}</span>
+          <span><i className="dot" style={{ background: COLORS.review }} />Простой (SMS/Push) <b>{fmt(d.review)}</b> · {share(d.review)}</span>
+          <span><i className="dot" style={{ background: COLORS.suspicious }} />Подозрительный (блок) <b>{fmt(d.suspicious)}</b> · {share(d.suspicious)}</span>
+        </div>
+      </section>
+
+      {/* Bento grid */}
+      <div className="bento">
+        <div className="span-3"><Kpi i={1} icon={Activity} label="Всего транзакций" value={d.total_tx} ticker hint={`отказов (failed): ${fmt(d.failed_tx)}`} /></div>
+        <div className="span-3"><Kpi i={2} icon={Wallet} label="Сумма операций" value={short(d.total_amount)} hint="сум, с комиссией" /></div>
+        <div className="span-3"><Kpi i={3} icon={ShieldAlert} label="Сумма подозрительных" value={short(d.suspicious_amount)} hint={`${fmt((100 * d.suspicious_amount) / d.total_amount, 1)}% объёма`} accent="var(--danger)" /></div>
+        <div className="span-3">
+          <Link to="/alerts" style={{ textDecoration: "none", color: "inherit", display: "block" }}>
+            <Kpi i={4} icon={Bell} label="Активные уведомления" value={d.active_alerts} ticker hint="ожидают обработки — открыть центр" accent="var(--accent)" />
+          </Link>
+        </div>
+
       </div>
+      <Suspense fallback={<div className="bento mt"><div className="span-8"><Skeleton h={330} r={12} /></div><div className="span-4"><Skeleton h={330} r={12} /></div></div>}>
+        <div className="bento mt"><DashboardCharts d={d} nav={nav} /></div>
+      </Suspense>
     </>
   );
-}
-
-function ArrowIcon(p) {
-  return <Activity {...p} />;
 }

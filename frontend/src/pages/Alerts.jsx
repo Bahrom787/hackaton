@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Bell, Eye, Check, CheckCheck, Smartphone, Play, Pause } from "lucide-react";
 import { api } from "../services/api";
-import { Card, Level, Score, Pager, Loading, ErrorBox, fmt, dt } from "../components/ui";
+import { Card, Level, Score, Pager, Loading, ErrorBox, Empty, fmt, dt, useToast } from "../components/ui";
 
 const ST = {
   new: ["b-suspicious", "Новое"], resolved: ["b-low", "Проверка завершена"],
@@ -28,8 +28,15 @@ export default function Alerts() {
     return () => clearInterval(t);
   }, [auto]);
 
-  const act = async (id, body) => { await api.resolve(id, body); setTick((x) => x + 1); };
-  const sim = async (level) => { await api.simulate({ level }); setTick((x) => x + 1); };
+  const toast = useToast();
+  const act = async (id, body) => {
+    try { await api.resolve(id, body); toast.success(body.read_only ? "Отмечено как прочитанное" : "Проверка завершена", `Уведомление #${id}`); setTick((x) => x + 1); }
+    catch (e) { toast.error("Действие не выполнено", e.message); }
+  };
+  const sim = async (level) => {
+    try { const n = await api.simulate({ level }); toast.info(level === "review" ? "Запрошено подтверждение по SMS" : "Оповещение о подозрительной операции", `${n.transaction_id} · ${fmt(n.amount)} сум`); setTick((x) => x + 1); }
+    catch (e) { toast.error("Не удалось отправить оповещение", e.message); }
+  };
 
   return (
     <>
@@ -47,7 +54,7 @@ export default function Alerts() {
             </select>
           </label>
           <span style={{ flex: 1 }} />
-          <button className="btn red" onClick={() => sim("suspicious")}><Smartphone size={14} /> Демо: подозрительная операция</button>
+          <button className="btn primary" onClick={() => sim("suspicious")}><Smartphone size={14} /> Демо: подозрительная операция</button>
           <button className="btn amber" onClick={() => sim("review")}><Smartphone size={14} /> Демо: подтверждение SMS</button>
           <button className={`btn ${auto ? "primary" : ""}`} onClick={() => setAuto(!auto)}>{auto ? <Pause size={14} /> : <Play size={14} />} Поток операций</button>
         </div>
@@ -61,11 +68,11 @@ export default function Alerts() {
           <>
             <div className="tablewrap">
               <table className="t">
-                <thead><tr><th>#</th><th>Операция</th><th>Создано</th><th>Время операции</th><th className="num">Сумма</th><th>Риск</th><th>Уровень</th><th>Причина срабатывания</th><th>Рекомендуемое действие</th><th>Статус</th><th /></tr></thead>
+                <thead><tr><th>#</th><th>Операция</th><th>Создано</th><th>Время операции</th><th className="num">Сумма</th><th>Риск</th><th>Уровень</th><th>Причина срабатывания</th><th>Рекомендуемое действие</th><th>Статус</th><th><span className="sr-only">Действия</span></th></tr></thead>
                 <tbody>{data.items.map((a) => (
                   <tr key={a.id} style={{ fontWeight: a.is_read ? 400 : 600 }}>
                     <td>{a.id}{a.kind === "live" && <span className="badge b-info" style={{ marginLeft: 6 }}>live</span>}</td>
-                    <td className="mono"><a onClick={() => nav(`/transactions/${a.transaction_id}`)} style={{ cursor: "pointer" }}>{a.transaction_id}</a></td>
+                    <td className="mono"><Link to={`/transactions/${a.transaction_id}`}>{a.transaction_id}</Link></td>
                     <td>{dt(a.created_at)}</td><td>{dt(a.tx_time)}</td><td className="num">{fmt(a.amount)}</td>
                     <td><Score value={a.risk_score} /></td><td><Level level={a.risk_level} /></td>
                     <td style={{ whiteSpace: "normal", minWidth: 240, fontSize: 12.5 }}>{a.reason}</td>
@@ -79,7 +86,7 @@ export default function Alerts() {
                       </div>
                     </td>
                   </tr>))}
-                  {!data.items.length && <tr><td colSpan={11} className="empty">Уведомлений нет</td></tr>}
+                  {!data.items.length && <tr><td colSpan={11}><Empty title="Уведомлений нет" hint="Все проверки по выбранному фильтру завершены" /></td></tr>}
                 </tbody>
               </table>
             </div>

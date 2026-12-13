@@ -35,8 +35,8 @@ export default function ClickPhone() {
   };
 
   return (
-    <div className="phone-layer">
-      <div className="phone">
+    <div className="phone-layer" role="dialog" aria-modal="false" aria-labelledby="click-q" aria-live="assertive">
+      <div className={`phone ${done ? "" : "beam"}`}>
         <div className="phone-screen">
           <div className="phone-status"><span>9:41</span><span className="row" style={{ gap: 4 }}><Wifi size={12} /><BatteryFull size={14} /></span></div>
           <div className="click-head">
@@ -45,7 +45,7 @@ export default function ClickPhone() {
               <b>Click</b> <span className="demo-tag">ДЕМО</span>
               <div style={{ fontSize: 11.5, color: "#64748b" }}>Служба безопасности · сейчас</div>
             </div>
-            <button className="btn ghost sm" style={{ color: "#64748b" }} onClick={close}><X size={16} /></button>
+            <button className="x-btn" onClick={close} aria-label="Закрыть уведомление"><X size={16} /></button>
           </div>
           <div className="click-body">
             {n.mode === "block" ? (
@@ -53,7 +53,7 @@ export default function ClickPhone() {
             ) : (
               <div className="block-tag" style={{ background: "#fef3c7", color: "#92400e" }}><Smartphone size={14} /> Требуется подтверждение</div>
             )}
-            <div className="click-q">Это были вы?</div>
+            <div className="click-q" id="click-q">Это были вы?</div>
             <div style={{ fontSize: 12.5, color: "#475569" }}>
               {n.type === "p2p" ? "Перевод" : "Оплата"} · {n.counterparty} · {dt(n.timestamp)}
             </div>
@@ -73,7 +73,7 @@ export default function ClickPhone() {
                 <div style={{ fontSize: 12, color: "#475569", marginBottom: 6 }}>
                   Введите SMS-код. <span className="demo-tag">демо-код: {n.otp_demo}</span>
                 </div>
-                <div className="otp"><input maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} placeholder="••••••" /></div>
+                <div className="otp"><input aria-label="SMS-код" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} placeholder="••••••" /></div>
                 {err && <div style={{ color: "#b91c1c", fontSize: 12, marginTop: 4 }}>{err}</div>}
                 <div className="click-btns" style={{ marginTop: 8 }}>
                   <button style={{ background: "#e2e8f0", color: "#0f172a" }} onClick={() => answer("not_me")}>Нет, это не я</button>

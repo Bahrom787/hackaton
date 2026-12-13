@@ -2,15 +2,17 @@ import { useEffect, useState } from "react";
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, ReferenceLine } from "recharts";
 import { Save, Play, Sun, Moon, Loader2, Upload, Server, Bot, SlidersHorizontal, Layers } from "lucide-react";
 import { api } from "../services/api";
-import { Card, Loading, ErrorBox, fmt, dt, COLORS, tooltipStyle } from "../components/ui";
+import { Card, Loading, ErrorBox, fmt, dt, COLORS, tooltipStyle, useToast } from "../components/ui";
 
 export default function Settings({ theme, setTheme }) {
   const [s, setS] = useState(null);
   const [form, setForm] = useState({ t_review: 30, t_fraud: 50, team: "" });
   const [prev, setPrev] = useState(null);
   const [job, setJob] = useState(null);
-  const [msg, setMsg] = useState("");
   const [error, setError] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const toast = useToast();
+  const setMsg = (m) => m && toast.success(m);
   const [files, setFiles] = useState(null);
   const [upStage, setUpStage] = useState(2);
   const [logs, setLogs] = useState("");
@@ -23,21 +25,21 @@ export default function Settings({ theme, setTheme }) {
   }, [job?.running]);
 
   const save = async () => {
-    setMsg(""); setError(null);
-    try { const d = await api.saveSettings({ t_review: +form.t_review, t_fraud: +form.t_fraud, team: form.team }); setS(d); setMsg(`Сохранено. Уровни риска пересчитаны, CSV team_${d.team}_stage${d.stage}.csv обновлён.`); }
-    catch (e) { setError(e); }
+    setError(null); setSaving(true);
+    try { const d = await api.saveSettings({ t_review: +form.t_review, t_fraud: +form.t_fraud, team: form.team }); setS(d); setMsg(`Сохранено. Уровни риска пересчитаны, CSV team_${d.team}_stage${d.stage}.csv обновлён.`); api.preview().then(setPrev).catch(() => {}); }
+    catch (e) { toast.error("Настройки не сохранены", e.message); }
+    finally { setSaving(false); }
   };
-  const analyze = async (stage) => { setError(null); try { await api.analyze(stage); setMsg(`Анализ этапа ${stage} запущен`); } catch (e) { setError(e); } };
-  const switchStage = async (stage) => { setError(null); try { const r = await api.stage(stage); setMsg(r.loaded ? `Активен этап ${stage}` : `Запущен анализ этапа ${stage}`); load(); } catch (e) { setError(e); } };
+  const analyze = async (stage) => { setError(null); try { await api.analyze(stage); toast.info(`Анализ этапа ${stage} запущен`, "Прогресс — в блоке «Анализ и этапы»"); } catch (e) { toast.error("Анализ не запущен", e.message); } };
+  const switchStage = async (stage) => { setError(null); try { const r = await api.stage(stage); setMsg(r.loaded ? `Активен этап ${stage}` : `Запущен анализ этапа ${stage}`); load(); } catch (e) { toast.error("Этап не переключён", e.message); } };
   const upload = async () => {
     const fd = new FormData(); fd.append("stage", upStage); for (const f of files) fd.append("files", f);
-    try { const r = await api.post("/api/upload", fd); setMsg(`Загружено в data/stage${r.stage}/: ${r.saved.join(", ")}`); load(); } catch (e) { setError(e); }
+    try { const r = await api.post("/api/upload", fd); setMsg(`Загружено в data/stage${r.stage}/: ${r.saved.join(", ")}`); load(); } catch (e) { toast.error("Файлы не загружены", e.message); }
   };
 
   if (!s) return <Loading />;
   return (
     <>
-      {msg && <div className="notice fade" style={{ background: "var(--green-soft)", marginBottom: 14 }}>✓ {msg}</div>}
       <ErrorBox error={error} />
       <div className="grid g2 mt">
         <Card title="Пороговые значения Risk Score" icon={SlidersHorizontal}>
@@ -45,7 +47,7 @@ export default function Settings({ theme, setTheme }) {
             <label className="f">«Простой» (SMS/Push) от<input type="number" min={0} max={100} value={form.t_review} onChange={(e) => setForm({ ...form, t_review: e.target.value })} style={{ width: 110 }} /></label>
             <label className="f">«Подозрительный» (блок, is_fraud=1) от<input type="number" min={0} max={100} value={form.t_fraud} onChange={(e) => setForm({ ...form, t_fraud: e.target.value })} style={{ width: 110 }} /></label>
             <label className="f">Название команды<input value={form.team} onChange={(e) => setForm({ ...form, team: e.target.value })} style={{ width: 150 }} /></label>
-            <button className="btn primary" onClick={save}><Save size={14} /> Сохранить</button>
+            <button className="btn primary" data-loading={saving} onClick={save}><Save size={14} /> Сохранить</button>
           </div>
           <div className="muted" style={{ fontSize: 12, margin: "10px 0" }}>Пересчёт уровней мгновенный (без повторного обучения). Порог блокировки подбирается по лидерборду: F2 сильнее штрафует пропуски, чем ложные срабатывания.</div>
           {prev && (
@@ -86,8 +88,8 @@ export default function Settings({ theme, setTheme }) {
           <div className="mt" style={{ borderTop: "1px solid var(--line)", paddingTop: 12 }}>
             <div className="muted" style={{ fontSize: 12, marginBottom: 6 }}>Загрузка датасета (transactions.csv, clients.csv, merchants.csv)</div>
             <div className="row wrap">
-              <select value={upStage} onChange={(e) => setUpStage(+e.target.value)}><option value={1}>Этап 1</option><option value={2}>Этап 2</option></select>
-              <input type="file" multiple accept=".csv" onChange={(e) => setFiles(e.target.files)} />
+              <select value={upStage} onChange={(e) => setUpStage(+e.target.value)} aria-label="Этап для загрузки"><option value={1}>Этап 1</option><option value={2}>Этап 2</option></select>
+              <input type="file" multiple accept=".csv" onChange={(e) => setFiles(e.target.files)} aria-label="CSV-файлы этапа" />
               <button className="btn" disabled={!files?.length} onClick={upload}><Upload size={14} /> Загрузить</button>
             </div>
           </div>
@@ -95,10 +97,11 @@ export default function Settings({ theme, setTheme }) {
       </div>
       <div className="grid g3 mt">
         <Card title="Оформление" icon={theme === "light" ? Sun : Moon}>
-          <div className="row">
-            <button className={`btn ${theme === "light" ? "primary" : ""}`} onClick={() => setTheme("light")}><Sun size={14} /> Светлая</button>
-            <button className={`btn ${theme === "dark" ? "primary" : ""}`} onClick={() => setTheme("dark")}><Moon size={14} /> Тёмная</button>
+          <div className="segmented" role="radiogroup" aria-label="Тема интерфейса">
+            <button role="radio" aria-checked={theme === "light"} className={`btn ${theme === "light" ? "primary" : ""}`} onClick={() => setTheme("light")}><Sun size={14} /> Светлая</button>
+            <button role="radio" aria-checked={theme === "dark"} className={`btn ${theme === "dark" ? "primary" : ""}`} onClick={() => setTheme("dark")}><Moon size={14} /> Тёмная</button>
           </div>
+          <p className="muted" style={{ fontSize: 12, margin: "12px 0 0" }}>Выбор сохраняется в браузере. Переключатель также есть в верхней панели.</p>
         </Card>
         <Card title="AI API" icon={Bot}>
           <dl className="kv" style={{ gridTemplateColumns: "130px 1fr" }}>
@@ -118,7 +121,7 @@ export default function Settings({ theme, setTheme }) {
             <dt>Пороги</dt><dd>{s.t_review} / {s.t_fraud}</dd>
             <dt>Журнал ошибок</dt><dd className="mono">outputs/{s.log_file}</dd>
           </dl>
-          <pre className="mono" style={{ maxHeight: 120, overflow: "auto", background: "var(--panel-2)", padding: 8, borderRadius: 6, fontSize: 11, whiteSpace: "pre-wrap" }}>{logs || "Ошибок нет"}</pre>
+          <pre className="mono" style={{ maxHeight: 120, overflow: "auto", background: "var(--panel-2)", padding: 8, borderRadius: 6, fontSize: 12, whiteSpace: "pre-wrap" }}>{logs || "Ошибок нет"}</pre>
         </Card>
       </div>
     </>

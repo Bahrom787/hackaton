@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -18,6 +19,15 @@ log = logging.getLogger("clickguard")
 
 app = FastAPI(title="ClickGuard AI", version="1.0", description="Антифрод-система для платёжного сервиса Click (IHL Hackathon 2026)")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(GZipMiddleware, minimum_size=1024)
+
+
+@app.middleware("http")
+async def cache_assets(request, call_next):
+    resp = await call_next(request)
+    if request.url.path.startswith("/assets/") and resp.status_code == 200:
+        resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"   # имена файлов содержат хэш
+    return resp
 for r in (analysis, dashboard, transactions, clients, merchants, alerts):
     app.include_router(r.router)
 

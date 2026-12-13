@@ -64,9 +64,9 @@ function Graph({ data, onSelect, onOpen, selected }) {
         </g>
       </svg>
       <div style={{ position: "absolute", left: 12, bottom: 12, display: "flex", gap: 6 }}>
-        <button className="btn sm" onClick={() => zoom(1.2)}><ZoomIn size={14} /></button>
-        <button className="btn sm" onClick={() => zoom(0.83)}><ZoomOut size={14} /></button>
-        <button className="btn sm" onClick={() => setView({ x: 0, y: 0, k: 1 })}><Maximize2 size={14} /></button>
+        <button className="btn sm icon" onClick={() => zoom(1.2)} aria-label="Приблизить"><ZoomIn size={14} /></button>
+        <button className="btn sm icon" onClick={() => zoom(0.83)} aria-label="Отдалить"><ZoomOut size={14} /></button>
+        <button className="btn sm icon" onClick={() => setView({ x: 0, y: 0, k: 1 })} aria-label="Сбросить масштаб"><Maximize2 size={14} /></button>
       </div>
     </div>
   );
@@ -93,11 +93,11 @@ export default function Network() {
   const selNode = useMemo(() => sel && data?.nodes.find((n) => n.id === sel.id), [sel, data]);
 
   return (
-    <div className="grid" style={{ gridTemplateColumns: "300px 1fr" }}>
-      <Card title="Группы подозрительных связей" sub="NetworkX" icon={Users} bodyClass="" className="">
+    <div className="net-layout">
+      <Card title="Группы подозрительных связей" sub="NetworkX" icon={Users} bodyClass="side-list" className="">
         <div style={{ maxHeight: 700, overflowY: "auto" }}>
           {rings.map((r) => (
-            <div key={r.hub} className="reason" style={{ padding: "9px 16px", cursor: "pointer", background: data?.center === r.hub ? "var(--primary-soft)" : undefined }} onClick={() => open(r.hub)}>
+            <div key={r.hub} className={`reason ${data?.center === r.hub ? "on" : ""}`} role="button" tabIndex={0} onClick={() => open(r.hub)} onKeyDown={(e) => e.key === "Enter" && open(r.hub)}>
               <div style={{ minWidth: 0 }}>
                 <div className="row" style={{ gap: 6 }}><b className="mono">{r.hub}</b><span className={`badge ${r.pattern === "star" ? "b-suspicious" : "b-review"}`}>{r.pattern === "star" ? "звезда" : "группа"}</span></div>
                 <div className="muted" style={{ fontSize: 12 }}>{r.hub_kind === "merchant" ? "магазин" : "клиент"} · {r.size} узлов · {fmt(r.tx)} опер. · {short(r.amount)} сум</div>
@@ -127,7 +127,7 @@ export default function Network() {
               <span><span className="dot" style={{ background: COLORS.low }} />низкий</span>
               <span><span className="dot" style={{ background: COLORS.review }} />проверка</span>
               <span><span className="dot" style={{ background: COLORS.suspicious }} />подозрит.</span>
-              <span>● клиент</span><span>■ магазин</span>
+              <span><i className="ci" aria-hidden="true" />клиент</span><span><i className="sq" aria-hidden="true" />магазин</span>
             </div>
           </form>
         </Card>

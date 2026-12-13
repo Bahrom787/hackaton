@@ -3,7 +3,7 @@ import { useNavigate, useParams, Link } from "react-router-dom";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Cell } from "recharts";
 import { ArrowLeft, Bot, CheckCircle2, XCircle, Search, Sparkles, Smartphone, User, Store, Loader2, ListChecks } from "lucide-react";
 import { api } from "../services/api";
-import { Card, Level, Score, Loading, ErrorBox, useApi, fmt, money, dt, COLORS, tooltipStyle } from "../components/ui";
+import { Card, Level, Score, Loading, ErrorBox, useApi, useToast, fmt, money, dt, COLORS, tooltipStyle } from "../components/ui";
 
 const REVIEW_LABEL = { confirm: "Подтверждена (легитимна)", reject: "Отклонена / заблокирована", escalate: "На дополнительной проверке" };
 
@@ -29,42 +29,51 @@ function TxTable({ items, current }) {
 
 export default function TransactionDetails() {
   const { id } = useParams();
-  const { data: d, error, loading, setData } = useApi(() => api.transaction(id), [id]);
+  const { data: d, error, loading, setData, reload } = useApi(() => api.transaction(id), [id]);
   const [ai, setAi] = useState(false);
-  const [msg, setMsg] = useState("");
-  if (loading && !d) return <Loading />;
-  if (error) return <ErrorBox error={error} />;
+  const [busy, setBusy] = useState("");
+  const toast = useToast();
+  if (loading && !d) return <Loading rows={10} />;
+  if (error) return <ErrorBox error={error} onRetry={reload} />;
   const t = d.transaction;
   const ex = d.explanation;
 
   const askAI = async () => {
     setAi(true);
-    try { const e = await api.explain(id); setData({ ...d, explanation: e }); } finally { setAi(false); }
+    try {
+      const e = await api.explain(id); setData({ ...d, explanation: e });
+      toast.success(e.source === "ai" ? "Объяснение получено от AI" : "AI недоступен — объяснение построено локально");
+    } catch (e) { toast.error("Не удалось получить объяснение", e.message); } finally { setAi(false); }
   };
   const review = async (decision) => {
-    const r = await api.review(id, decision);
-    setData({ ...d, review: r.review });
-    setMsg(r.label);
+    setBusy(decision);
+    try {
+      const r = await api.review(id, decision);
+      setData({ ...d, review: r.review });
+      toast.success(r.label, `Операция ${id}`);
+    } catch (e) { toast.error("Не удалось сохранить решение", e.message); } finally { setBusy(""); }
   };
   const click = async () => {
-    await api.simulate({ transaction_id: id });
-    setMsg("Уведомление отправлено в демо-приложение Click (правый нижний угол)");
+    setBusy("click");
+    try {
+      await api.simulate({ transaction_id: id });
+      toast.info("Оповещение отправлено в Click", "Окно демо-приложения — в правом нижнем углу");
+    } catch (e) { toast.error("Не удалось отправить оповещение", e.message); } finally { setBusy(""); }
   };
 
   return (
     <>
-      <div className="row wrap" style={{ marginBottom: 14 }}>
+      <div className="row wrap" style={{ marginBottom: 20 }}>
         <Link className="btn" to="/transactions"><ArrowLeft size={14} /> К списку</Link>
-        <h2 style={{ margin: 0, fontSize: 18 }} className="mono">{t.transaction_id}</h2>
+        <h2 style={{ fontSize: "var(--fs-xl)" }} className="mono">{t.transaction_id}</h2>
         <Level level={t.risk_level} />
         <span className="badge b-muted">is_fraud = {t.is_fraud}</span>
         <span style={{ flex: 1 }} />
-        <button className="btn green" onClick={() => review("confirm")}><CheckCircle2 size={14} /> Подтвердить</button>
-        <button className="btn red" onClick={() => review("reject")}><XCircle size={14} /> Отклонить</button>
-        <button className="btn amber" onClick={() => review("escalate")}><Search size={14} /> На доп. проверку</button>
-        <button className="btn" onClick={click}><Smartphone size={14} /> Отправить в Click</button>
+        <button className="btn green" data-loading={busy === "confirm"} onClick={() => review("confirm")}><CheckCircle2 size={14} /> Подтвердить</button>
+        <button className="btn red" data-loading={busy === "reject"} onClick={() => review("reject")}><XCircle size={14} /> Отклонить</button>
+        <button className="btn amber" data-loading={busy === "escalate"} onClick={() => review("escalate")}><Search size={14} /> На доп. проверку</button>
+        <button className="btn primary" data-loading={busy === "click"} onClick={click}><Smartphone size={14} /> Отправить в Click</button>
       </div>
-      {msg && <div className="notice fade" style={{ marginBottom: 14, background: "var(--primary-soft)" }}>✓ {msg}</div>}
 
       <div className="grid g3">
         <Card title="Операция">
