@@ -6,7 +6,6 @@ import io
 import json
 import sys
 import threading
-import time
 from pathlib import Path
 
 import httpx
@@ -138,18 +137,20 @@ check("csv = suspicious", int(sub.is_fraud.sum()) == d["suspicious"])
 
 # Click / SSE
 events = []
+subscribed = threading.Event()     # сервер прислал hello: подписка открыта, событие уже не потеряется
 
 
 def listen():
     with httpx.stream("GET", BASE + "/api/click/events", timeout=30) as s:
         for line in s.iter_lines():
+            subscribed.set()
             if line.startswith("data:") and line != "data: {}":
                 events.append(json.loads(line[5:]))
                 return
 
 
 th = threading.Thread(target=listen, daemon=True)
-th.start(); time.sleep(2)
+th.start(); subscribed.wait(20)
 n = post("/api/click/simulate", {"level": "suspicious"}).json()
 th.join(15)
 check("SSE delivers click event", events and events[0]["alert_id"] == n["alert_id"], events[:1])
