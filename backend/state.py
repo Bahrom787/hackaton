@@ -7,14 +7,12 @@ import numpy as np
 import pandas as pd
 
 from .config import load_settings, save_settings
-from .services.data_loader import DATA, ROOT
+from .services.datasets import DATA, OUT
 from .services import fraud_detection, alert_service, risk_scoring
 from .services.export_service import write_submission
 
 log = logging.getLogger("clickguard")
-OUT = ROOT / "outputs"
 LOG_FILE = OUT / "errors.log"
-OUT.mkdir(exist_ok=True)
 _fh = logging.FileHandler(LOG_FILE, encoding="utf-8")
 _fh.setLevel(logging.WARNING)
 _fh.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
@@ -114,7 +112,7 @@ class State:
         self.meta.update({"submission": path.name, "check": check, "n_fraud": check["fraud"],
                           "n_review": int((self.res["risk_level"] == "review").sum()),
                           "t_review": self.settings["t_review"], "t_fraud": self.settings["t_fraud"]})
-        (OUT / f"meta_stage{stage}.json").write_text(json.dumps(self.meta, ensure_ascii=False, indent=1))
+        (OUT / f"meta_stage{stage}.json").write_text(json.dumps(self.meta, indent=1))
         return path, check
 
     # ---------- alerts ----------

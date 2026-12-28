@@ -8,7 +8,7 @@ from pydantic import BaseModel
 
 from ..state import S, OUT, LOG_FILE
 from ..services import ai_service, alert_service
-from ..services.data_loader import DATA
+from ..services.datasets import DATA, DEMO
 from ..services.graph_analysis import ego_network, counterparty_summary
 from ..services.risk_scoring import COMPONENTS
 from .common import need, tx_row, facts, records, TX_COLS
@@ -19,7 +19,7 @@ router = APIRouter()
 
 @router.get("/api/health")
 def health():
-    return {"status": "ok", "loaded": S.res is not None, "stage": S.stage, "rows": 0 if S.res is None else int(len(S.res)),
+    return {"status": "ok", "loaded": S.res is not None, "stage": S.stage, "rows": 0 if S.res is None else int(len(S.res)), "demo": DEMO,
             "ai": ai_service.status(), "job": S.job}
 
 
@@ -72,6 +72,8 @@ async def upload(stage: int = Form(...), files: list[UploadFile] = File(...)):
     """Upload transactions.csv / clients.csv / merchants.csv for a stage (e.g. stage 2 on hackathon day)."""
     if stage not in (1, 2):
         raise HTTPException(400, "Этап 1 или 2")
+    if DEMO:    # чужие файлы не смешиваются с синтетикой и не получают её пометку
+        raise HTTPException(409, "В демо-режиме загрузка отключена. Укажите DATA_DIR со своей папкой и DEMO_MODE=0, затем перезапустите сервер")
     d = DATA / f"stage{stage}"
     d.mkdir(parents=True, exist_ok=True)
     saved = []
@@ -211,6 +213,8 @@ def _context(q: str) -> dict:
                 if c["complaint_id"] == i:
                     ctx.setdefault("complaints", []).append({k: c[k] for k in ("complaint_id", "client_id", "text", "related", "schemes")})
     ql = q.lower()
+    if "рискованн" in ql and "transactions" not in ctx:
+        ctx["transactions"] = [facts(r.loc[r["risk_score"].idxmax()])]
     if any(w in ql for w in ("клиент", "провер")):
         top = S.clients.sort_values(["suspicious", "max_risk"], ascending=False).head(10)
         ctx["top_clients"] = records(top, ["client_id", "suspicious", "max_risk", "tx_count", "total_amount"])

@@ -2,9 +2,9 @@
 from __future__ import annotations
 import sqlite3, threading
 from datetime import datetime
-from .data_loader import ROOT
+from .datasets import OUT
 
-DB = ROOT / "outputs" / "app_state.db"
+DB = OUT / "app_state.db"
 _lock = threading.Lock()
 
 

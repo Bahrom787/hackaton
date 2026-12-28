@@ -20,10 +20,11 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 from backend.services import risk_scoring as rs                      # noqa: E402
 from backend.services.data_loader import load_stage                   # noqa: E402
+from backend.services.datasets import OUT as BASE_OUT                 # noqa: E402
 from backend.services.feature_engineering import build_features, FEATURES  # noqa: E402
 
 STAGE, TEAM = 1, "clickguard"
-OUT = ROOT / "outputs" / "experiments"
+OUT = BASE_OUT / "experiments"
 OUT.mkdir(parents=True, exist_ok=True)
 SEEDS_FILE = ROOT / "scratch" / "seeds.txt"
 

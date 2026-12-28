@@ -5,9 +5,9 @@ from pathlib import Path
 import pandas as pd
 import numpy as np
 
+from .datasets import DATA, ROOT, complaints_file, ensure_demo_data  # noqa: F401  (ROOT и DATA импортируют отсюда)
+
 log = logging.getLogger("clickguard")
-ROOT = Path(__file__).resolve().parents[2]
-DATA = ROOT / "data"
 
 ALIASES = {"sender_id": "client_id", "receiver_id": "recipient_id"}
 REQUIRED = ["timestamp", "transaction_id", "client_id", "amount", "status", "type"]
@@ -23,6 +23,7 @@ def _read(path: Path, **kw) -> pd.DataFrame:
 def load_stage(stage: int = 1):
     """Returns (tx_all, stage_ids, clients, merchants, complaints).
     tx_all includes history of earlier stages (as in the organisers' notebook)."""
+    ensure_demo_data()
     frames = []
     for s in range(1, stage + 1):
         p = DATA / f"stage{s}" / "transactions.csv"
@@ -65,7 +66,7 @@ def load_stage(stage: int = 1):
     for c in ["latitude", "longitude", "merchant_category"]:
         if c not in merchants.columns:
             merchants[c] = np.nan
-    cp = ROOT / "complaints.csv"
+    cp = complaints_file()
     complaints = _read(cp) if cp.exists() else pd.DataFrame(columns=["complaint_id", "client_id", "complaint_date", "text"])
     log.info("loaded stage %s: tx=%d stage_tx=%d clients=%d merchants=%d", stage, len(tx), len(stage_ids), len(clients), len(merchants))
     return tx, stage_ids, clients, merchants, complaints

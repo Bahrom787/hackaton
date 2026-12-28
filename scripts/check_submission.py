@@ -1,15 +1,18 @@
 """Проверка итогового CSV по требованиям ТЗ: python scripts/check_submission.py outputs/team_clickguard_stage2.csv [STAGE]
-Сверяет с data/stage{STAGE}/transactions.csv: ровно 2 столбца, все ID этапа, без лишних, без пропусков и дублей, is_fraud ∈ {0,1}."""
+Сверяет с transactions.csv этапа из активной папки данных: ровно 2 столбца, все ID этапа, без лишних, без пропусков и дублей, is_fraud ∈ {0,1}."""
 import re, sys
 from pathlib import Path
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
-path = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "outputs" / "team_clickguard_stage1.csv"
+sys.path.insert(0, str(ROOT))
+from backend.services.datasets import DATA, OUT  # noqa: E402
+
+path = Path(sys.argv[1]) if len(sys.argv) > 1 else OUT / "team_clickguard_stage1.csv"
 m = re.search(r"stage(\d)", path.name)
 stage = int(sys.argv[2]) if len(sys.argv) > 2 else int(m.group(1)) if m else 1
 sub = pd.read_csv(path, dtype={"transaction_id": str})
-ids = pd.read_csv(ROOT / "data" / f"stage{stage}" / "transactions.csv", usecols=["transaction_id"], dtype=str)["transaction_id"]
+ids = pd.read_csv(DATA / f"stage{stage}" / "transactions.csv", usecols=["transaction_id"], dtype=str)["transaction_id"]
 checks = {
     "имя файла team_<название>_stage<N>.csv": bool(re.fullmatch(r"team_[A-Za-z0-9_-]+_stage\d\.csv", path.name)),
     "столбцы ровно transaction_id,is_fraud": list(sub.columns) == ["transaction_id", "is_fraud"],

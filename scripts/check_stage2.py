@@ -6,10 +6,12 @@ from pathlib import Path
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
-S2, S1 = ROOT / "data" / "stage2", ROOT / "data" / "stage1"
 sys.path.insert(0, str(ROOT))
+from backend.services.datasets import DATA, OUT, ensure_demo_data  # noqa: E402
 from backend.services.data_loader import ALIASES, REQUIRED, OPTIONAL  # noqa: E402
 
+S2, S1 = DATA / "stage2", DATA / "stage1"
+ensure_demo_data()
 ok = True
 def say(cond, msg):
     global ok
@@ -44,7 +46,7 @@ if "--run" in sys.argv and ok:
     st = load_settings()
     meta = run(2, st.get("team", "clickguard"), st.get("t_review", 30), st.get("t_fraud", 50))
     print(f"Готово за {time.time() - t0:.0f} с: подозрительных {meta['n_fraud']}, на подтверждение {meta['n_review']}")
-    csv = ROOT / "outputs" / meta["submission"]
+    csv = OUT / meta["submission"]
     rc = subprocess.call([sys.executable, str(ROOT / "scripts" / "check_submission.py"), str(csv), "2"])
     print(f"\nИтоговый файл: {csv}" if rc == 0 else "\nCSV НЕ прошёл проверку — см. выше")
     print("Перезапустите backend (или «Настройки → Этап 2 → Выбрать»), чтобы интерфейс показал этап 2.")
