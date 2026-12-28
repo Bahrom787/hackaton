@@ -6,7 +6,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .data_loader import load_stage, ROOT
+from .data_loader import load_stage
+from .datasets import OUT
 from .feature_engineering import build_features
 from .risk_scoring import score, level, COMPONENTS
 from .complaint_analysis import analyze_complaints
@@ -14,8 +15,6 @@ from .export_service import write_submission
 from .graph_analysis import fraud_rings
 
 log = logging.getLogger("clickguard")
-OUT = ROOT / "outputs"
-OUT.mkdir(exist_ok=True)
 
 KEEP = ["transaction_id", "timestamp", "client_id", "merchant_id", "recipient_id", "amount", "status", "type", "stage",
         "hour", "night", "amt_z", "amt_ratio", "new_cp", "n_1h", "n_24h", "fail_1h", "small_3h", "same_cp_1h",
@@ -79,11 +78,11 @@ def run(stage: int = 1, team: str = "clickguard", t_review: float = 30, t_fraud:
 
     step(80, "Анализ жалоб")
     comp = analyze_complaints(complaints, df)
-    (OUT / f"complaints_stage{stage}.json").write_text(json.dumps(comp, ensure_ascii=False, default=str, indent=1))
+    (OUT / f"complaints_stage{stage}.json").write_text(json.dumps(comp, default=str, indent=1))
 
     step(85, "Графовый анализ: группы связанных подозрительных операций (NetworkX)")
     rings = fraud_rings(res)
-    (OUT / f"rings_stage{stage}.json").write_text(json.dumps(rings, ensure_ascii=False, default=str, indent=1))
+    (OUT / f"rings_stage{stage}.json").write_text(json.dumps(rings, default=str, indent=1))
 
     step(90, "Итоговый CSV и уведомления")
     path, check = write_submission(stage_ids, res, team, stage)
@@ -91,6 +90,6 @@ def run(stage: int = 1, team: str = "clickguard", t_review: float = 30, t_fraud:
     meta = {"stage": stage, "team": team, "t_review": t_review, "t_fraud": t_fraud, "finished_at": datetime.now().isoformat(timespec="seconds"),
             "elapsed_s": elapsed, "n_tx": int(len(res)), "n_fraud": int(res["is_fraud"].sum()),
             "n_review": int((res["risk_level"] == "review").sum()), "submission": path.name, "check": check}
-    (OUT / f"meta_stage{stage}.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1))
+    (OUT / f"meta_stage{stage}.json").write_text(json.dumps(meta, indent=1))
     step(100, f"Готово за {elapsed} с")
     return meta

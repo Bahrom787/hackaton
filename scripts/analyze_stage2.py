@@ -11,8 +11,11 @@ import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
-D1, D2 = ROOT / "data" / "stage1", ROOT / "data" / "stage2"
-OUT = ROOT / "outputs" / "stage2_analysis"
+sys.path.insert(0, str(ROOT))
+from backend.services.datasets import DATA, OUT as BASE_OUT, ensure_demo_data  # noqa: E402
+
+D1, D2 = DATA / "stage1", DATA / "stage2"
+OUT = BASE_OUT / "stage2_analysis"
 
 
 def psi(a, b, bins):
@@ -29,6 +32,7 @@ def share(s):
 
 def main():
     r = {}
+    ensure_demo_data()
     t1 = pd.read_csv(D1 / "transactions.csv", parse_dates=["timestamp"])
     t2 = pd.read_csv(D2 / "transactions.csv", parse_dates=["timestamp"])
     c1, c2 = pd.read_csv(D1 / "clients.csv"), pd.read_csv(D2 / "clients.csv")

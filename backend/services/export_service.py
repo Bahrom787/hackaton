@@ -2,9 +2,7 @@
 from __future__ import annotations
 import re
 import pandas as pd
-from .data_loader import ROOT
-
-OUT = ROOT / "outputs"
+from .datasets import OUT
 
 
 def write_submission(stage_ids: pd.Series, res: pd.DataFrame, team: str, stage: int):

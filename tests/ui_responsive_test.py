@@ -6,7 +6,8 @@ from playwright.async_api import async_playwright
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8000"
 import json, urllib.request
 _dash = json.load(urllib.request.urlopen(BASE + "/api/dashboard"))
-DEMO = {1: "T577663406418", 2: "T657321262601"}.get(_dash.get("stage", 1), "T577663406418")
+_top = json.load(urllib.request.urlopen(BASE + "/api/transactions?size=1"))["items"][0]   # самая рискованная операция набора
+DEMO, CLIENT = _top["transaction_id"], _top["client_id"]
 FIRST_DIGIT = f"{_dash['suspicious']:,}".replace(",", " ")[0]
 PAGES = ["/", "/transactions", f"/transactions/{DEMO}", "/clients", "/merchants", "/network", "/complaints", "/assistant", "/alerts", "/settings"]
 WIDTHS = [320, 375, 768, 1024, 1280, 1440, 1920, 2560]
@@ -58,8 +59,8 @@ async def main():
         ok("'/' focuses global search", await pg.evaluate("document.activeElement.getAttribute('role') === null && document.activeElement.closest('.search') !== null"))
         await pg.keyboard.type(DEMO.lower()); await pg.keyboard.press("Enter"); await pg.wait_for_timeout(1800)
         ok("search by transaction ID", pg.url.endswith(f"/transactions/{DEMO}") and await pg.locator("text=Оценка риска").count() > 0)
-        await pg.fill(".search input", "C7616606"); await pg.press(".search input", "Enter"); await pg.wait_for_timeout(1600)
-        ok("search by client ID", pg.url.endswith("/clients/C7616606"))
+        await pg.fill(".search input", CLIENT); await pg.press(".search input", "Enter"); await pg.wait_for_timeout(1600)
+        ok("search by client ID", pg.url.endswith(f"/clients/{CLIENT}"))
         await pg.goto(BASE + "/transactions/T000000000000"); await pg.wait_for_timeout(1500)
         ok("unknown ID → error state with retry", await pg.locator(".notice.err").count() == 1 and await pg.locator("button:has-text('Повторить')").count() == 1)
         await pg.goto(BASE + "/transactions"); await pg.wait_for_timeout(1500)

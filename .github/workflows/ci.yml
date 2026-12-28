@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DEMO_MODE: "1"
+  PYTHONIOENCODING: utf-8
+
+jobs:
+  backend:
+    name: Генератор, алгоритм и API (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      # Данные организаторов в проверках не участвуют: их файлы даже не скачиваются
+      - &checkout
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/data/stage1/
+            !/data/stage2/
+            !/complaints.csv
+            !/sample_submission.*
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r backend/requirements.txt pytest
+      - run: python -m pytest -q tests/test_synthetic.py tests/test_pipeline.py
+      - run: python tests/test_features.py
+      - run: python scripts/evaluate_demo.py
+      - name: API на синтетике
+        shell: bash
+        run: |
+          uvicorn backend.main:app --port 8000 > server.log 2>&1 &
+          for i in $(seq 60); do
+            curl -fs localhost:8000/api/health | grep -q '"loaded":true' && break
+            sleep 2
+          done
+          python tests/smoke_test.py || { tail -50 server.log; exit 1; }
+
+  frontend:
+    name: Сборка и интерфейс
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - *checkout
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: npm ci && npm run build
+        working-directory: frontend
+      - run: pip install -r backend/requirements.txt playwright
+      - run: playwright install --with-deps chromium
+      - name: Интерфейс на синтетике
+        run: |
+          uvicorn backend.main:app --port 8000 > server.log 2>&1 &
+          for i in $(seq 60); do
+            curl -fs localhost:8000/api/health | grep -q '"loaded":true' && break
+            sleep 2
+          done
+          python tests/ui_test.py && python tests/ui_responsive_test.py || { tail -50 server.log; exit 1; }

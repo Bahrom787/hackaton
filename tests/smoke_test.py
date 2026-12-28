@@ -1,14 +1,19 @@
 """Сквозной тест работающего backend: все эндпоинты, фильтры, Click/SSE, подтверждение/отклонение, CSV.
-Запуск: сервер на :8000 (uvicorn backend.main:app), затем  python tests/smoke_test.py [base_url]"""
+Запуск: сервер на :8000 (uvicorn backend.main:app), затем  python tests/smoke_test.py [base_url]
+DEMO_MODE и DATA_DIR должны быть такими же, как у сервера."""
 from __future__ import annotations
 import io
 import json
 import sys
 import threading
 import time
+from pathlib import Path
 
 import httpx
 import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from backend.services.datasets import DATA, DEMO  # noqa: E402
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8000"
 c = httpx.Client(base_url=BASE, timeout=60)
@@ -33,6 +38,11 @@ def post(path, body=None, expect=200):
 
 h = get("/api/health").json()
 check("health loaded", h["loaded"] and h["rows"] > 0, h)
+check("same dataset as server", h["demo"] == DEMO, h["demo"])
+if DEMO:    # в демо видно, что данные синтетические, и посторонние файлы не принимаются
+    check("demo badge", "все данные синтетические" in c.get("/").text)
+    up = c.post("/api/upload", data={"stage": "2"}, files={"files": ("clients.csv", b"client_id\n")})
+    check("demo upload blocked", up.status_code == 409, up.status_code)
 d = get("/api/dashboard").json()
 check("dashboard levels sum", d["safe"] + d["review"] + d["suspicious"] == d["total_tx"])
 check("dashboard charts", all(len(d[k]) > 0 for k in ["by_day", "by_hour", "by_type", "risk_hist", "anomalies"]))
@@ -49,7 +59,7 @@ f = get("/api/transactions", params={"type": "p2p", "status": "failed", "size": 
 check("filter type+status", all(x["type"] == "p2p" and x["status"] == "failed" for x in f["items"]))
 f = get("/api/transactions", params={"min_amount": 1_000_000, "max_amount": 2_000_000, "size": 50}).json()
 check("filter amount", all(1_000_000 <= x["amount"] <= 2_000_000 for x in f["items"]))
-DAY = {1: "2026-09-21", 2: "2026-11-20"}.get(d.get("stage", 1), "2026-09-21")
+DAY = d["by_day"][len(d["by_day"]) // 2]["date"]
 f = get("/api/transactions", params={"date_from": DAY, "date_to": DAY, "size": 50}).json()
 check("filter period", f["total"] > 0 and all(x["timestamp"].startswith(DAY) for x in f["items"]))
 f = get("/api/transactions", params={"sort": "amount", "order": "asc", "size": 20}).json()
@@ -94,6 +104,7 @@ g = get("/api/network", params={"node": rings[0]["hub"], "depth": 2, "min_risk":
 check("network graph", g["found"] and len(g["nodes"]) > 1)
 check("network unknown → 404", c.get("/api/network", params={"node": "C0"}).status_code == 404)
 for qtext in ["Сформируй краткий отчёт", f"Почему операция {tid} подозрительная?", "Какие клиенты требуют проверки?",
+              "Почему самая рискованная операция считается подозрительной?",
               "Какие операции связаны с жалобой K02?", "Как изменялась активность по неделям?"]:
     ans = post("/api/ai/chat", {"question": qtext}).json()
     check(f"chat: {qtext[:30]}", len(ans["answer"]) > 20)
@@ -118,7 +129,7 @@ get("/api/analysis/status"); get("/api/logs"); get("/api/meta/components")
 # CSV
 r = get("/api/export")
 sub = pd.read_csv(io.BytesIO(r.content))
-ids = pd.read_csv(f"data/stage{d.get('stage', 1)}/transactions.csv", usecols=["transaction_id"])["transaction_id"]
+ids = pd.read_csv(DATA / f"stage{d.get('stage', 1)}" / "transactions.csv", usecols=["transaction_id"])["transaction_id"]
 check("csv columns", list(sub.columns) == ["transaction_id", "is_fraud"])
 check("csv all ids", len(sub) == len(ids) and set(sub.transaction_id) == set(ids))
 check("csv no dup/nan", sub.transaction_id.is_unique and not sub.isna().any().any())

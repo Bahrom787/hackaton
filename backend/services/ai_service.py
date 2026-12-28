@@ -6,10 +6,10 @@ import re, json, logging, os, time, threading
 from pathlib import Path
 import httpx
 
-from .data_loader import ROOT
+from .datasets import OUT
 
 log = logging.getLogger("clickguard")
-CACHE = ROOT / "outputs" / "ai_cache"
+CACHE = OUT / "ai_cache"
 CACHE.mkdir(parents=True, exist_ok=True)
 _lock = threading.Lock()
 _last_call = [0.0]
@@ -65,7 +65,7 @@ def _call(messages: list[dict], max_tokens=600) -> str | None:
                 raise httpx.HTTPStatusError(f"HTTP {r.status_code}", request=r.request, response=r)
             r.raise_for_status()
             content = r.json()["choices"][0]["message"]["content"]
-            f.write_text(json.dumps({"content": content}, ensure_ascii=False))
+            f.write_text(json.dumps({"content": content}))
             STATE["calls"] += 1
             STATE["last_error"] = None
             return content

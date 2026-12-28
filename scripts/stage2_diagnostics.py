@@ -19,11 +19,12 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from backend.services.data_loader import load_stage  # noqa: E402
+from backend.services.datasets import OUT as BASE_OUT  # noqa: E402
 from backend.services.feature_engineering import build_features  # noqa: E402
 from backend.services.risk_scoring import score, COMPONENTS  # noqa: E402
 from backend.services.graph_analysis import laundering_network, scam_shops, HOT  # noqa: E402
 
-OUT = ROOT / "outputs" / "stage2_analysis"
+OUT = BASE_OUT / "stage2_analysis"
 NET = ("c_network", "c_launder", "c_shop")
 
 
@@ -112,7 +113,7 @@ def main():
                              "flag_rate_stage2": round(float(df.loc[s2, "flag"].mean()), 4)}
 
     # 5. устойчивость решений этапа 1
-    p1 = ROOT / "outputs" / "team_clickguard_stage1.csv"
+    p1 = BASE_OUT / "team_clickguard_stage1.csv"
     if p1.exists():
         a = pd.read_csv(p1).set_index("transaction_id")["is_fraud"]
         b = df.loc[~s2].set_index("transaction_id")["flag"].astype(int).reindex(a.index)
