@@ -16,6 +16,9 @@ IHL Hackathon 2026. Гибридная система без разметки: �
 
 Анализ данных этапа 2 и диагностика решения: `python scripts/analyze_stage2.py`, `python scripts/stage2_diagnostics.py` → `outputs/stage2_analysis/`. Дрейфа между этапами нет (PSI ≤ 0,002), новых клиентов 137, новых магазинов 20. Подробно — [DEFENSE.md](DEFENSE.md). Презентация: [docs/ClickGuard_AI_presentation.pdf](docs/ClickGuard_AI_presentation.pdf), скриншоты — [docs/screenshots/](docs/screenshots/).
 
+> Данные в `data/` и `complaints.csv` — материалы организаторов хакатона. Разрешение на их публичную
+> публикацию не подтверждено; план перехода на синтетические данные — [`docs/SYNTHETIC_DATA_PLAN.md`](docs/SYNTHETIC_DATA_PLAN.md).
+
 ## Быстрый старт
 
 Требуется Python 3.10+ и Node.js 18+ (Node нужен только для сборки фронтенда).
