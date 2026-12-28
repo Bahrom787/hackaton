@@ -29,7 +29,7 @@ jobs:
     steps:
       # Данные организаторов в проверках не участвуют: их файлы даже не скачиваются
       - &checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
@@ -38,7 +38,7 @@ jobs:
             !/data/stage2/
             !/complaints.csv
             !/sample_submission.*
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
@@ -62,12 +62,12 @@ jobs:
     timeout-minutes: 25
     steps:
       - *checkout
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip

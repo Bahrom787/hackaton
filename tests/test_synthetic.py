@@ -111,10 +111,10 @@ def test_write_never_touches_foreign_folders(tmp_path):
     mine = tmp_path / "mine"
     (mine / "stage1").mkdir(parents=True)
     keep = mine / "stage1" / "transactions.csv"
-    keep.write_text("не трогать")
+    keep.write_text("keep me")
     with pytest.raises(ValueError):
         write(data, mine)
-    assert keep.read_text() == "не трогать"
+    assert keep.read_text() == "keep me"
     with pytest.raises(ValueError):
         write(data, datasets.DEFAULT_DIR)
     demo = write(data, tmp_path / "demo")
