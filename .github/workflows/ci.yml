@@ -56,6 +56,36 @@ jobs:
           done
           python tests/smoke_test.py || { tail -50 server.log; exit 1; }
 
+  launcher:
+    name: Запуск демо одной командой (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            command: ./run.sh demo
+          - os: windows-latest
+            command: cmd //c "run.bat demo"
+    steps:
+      - *checkout
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      # DEMO_MODE сбрасываем: демо-режим должен включить сам запуск, а не настройки CI
+      - name: Запуск и проверка API
+        shell: bash
+        run: |
+          DEMO_MODE= ${{ matrix.command }} > server.log 2>&1 &
+          for i in $(seq 240); do
+            curl -fs localhost:8000/api/health | grep -q '"loaded":true' && break
+            sleep 2
+          done
+          curl -fs localhost:8000/api/health | grep -q '"demo":true' || { tail -50 server.log; exit 1; }
+          python tests/smoke_test.py || { tail -50 server.log; exit 1; }
+
   frontend:
     name: Сборка и интерфейс
     runs-on: ubuntu-latest
