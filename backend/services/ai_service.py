@@ -3,6 +3,7 @@ Retries, rate-limit, file cache and a deterministic fallback so the core pipelin
 from __future__ import annotations
 import hashlib
 import re, json, logging, os, time, threading
+from collections import deque
 from pathlib import Path
 import httpx
 
@@ -13,6 +14,7 @@ CACHE = OUT / "ai_cache"
 CACHE.mkdir(parents=True, exist_ok=True)
 _lock = threading.Lock()
 _last_call = [0.0]
+_recent_calls: deque[float] = deque()
 STATE = {"last_error": None, "calls": 0, "cache_hits": 0}
 
 SYSTEM = ("Ты аналитик антифрод-службы платёжного сервиса Click. Отвечай только на основе переданных фактов, "
@@ -28,6 +30,19 @@ def status():
     c = config()
     return {"configured": bool(c["url"] and c["key"]), "model": c["model"], "url_host": c["url"].split("/")[2] if "//" in c["url"] else "",
             "key_set": bool(c["key"]), **STATE}
+
+
+def _within_budget() -> bool:
+    """Не больше AI_MAX_CALLS_PER_HOUR платных вызовов в час на весь сервер (0 — без ограничения). Вызывать под _lock."""
+    limit = int(os.getenv("AI_MAX_CALLS_PER_HOUR", "300"))
+    now = time.time()
+    while _recent_calls and now - _recent_calls[0] > 3600:
+        _recent_calls.popleft()
+    if limit and len(_recent_calls) >= limit:
+        STATE["last_error"] = f"Достигнут лимит AI_MAX_CALLS_PER_HOUR={limit}"
+        return False
+    _recent_calls.append(now)
+    return True
 
 
 def _cache_file(messages: list[dict]) -> Path:
@@ -48,12 +63,11 @@ def _call(messages: list[dict], max_tokens=600) -> str | None:
         return json.loads(f.read_text())["content"]
     if not (c["url"] and c["key"]):
         return None
-    if f.exists():
-        STATE["cache_hits"] += 1
-        return json.loads(f.read_text())["content"]
     url = c["url"] if c["url"].endswith("/chat/completions") else c["url"] + "/chat/completions"
     for attempt in range(3):
         with _lock:
+            if not _within_budget():
+                return None     # ответ построится локально по данным анализа
             wait = c["min_interval"] - (time.time() - _last_call[0])
             if wait > 0:
                 time.sleep(wait)

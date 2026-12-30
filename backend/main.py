@@ -2,11 +2,15 @@
 Run from the project root:  uvicorn backend.main:app --port 8000
 """
 from __future__ import annotations
+import hmac
 import logging
+import os
+from pathlib import Path
+from urllib.parse import urlsplit
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from .state import S
@@ -18,8 +22,37 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 log = logging.getLogger("clickguard")
 
 app = FastAPI(title="ClickGuard AI", version="1.0", description="Антифрод-система для платёжного сервиса Click (IHL Hackathon 2026)")
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+# Интерфейс обычно открывается с того же адреса, что и API; CORS нужен только dev-серверу Vite
+CORS_ORIGINS = [o.strip().rstrip("/") for o in os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",") if o.strip()]
+app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["*"], allow_headers=["*"])
 app.add_middleware(GZipMiddleware, minimum_size=1024)
+
+SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+PROTECTED_GET = {"/api/logs"}          # журнал сервера может содержать пути и тексты ошибок
+LOOPBACK = {"127.0.0.1", "::1", "localhost"}
+
+
+def _forbidden(status: int, detail: str):
+    return JSONResponse({"detail": detail}, status_code=status)
+
+
+@app.middleware("http")
+async def guard(request, call_next):
+    """Изменяющие запросы и ИИ: только со страницы самого приложения; с другого компьютера — только с токеном API_TOKEN."""
+    path = request.url.path
+    if path.startswith("/api/") and (request.method not in SAFE_METHODS or path in PROTECTED_GET):
+        origin = request.headers.get("origin")
+        if origin and origin.rstrip("/") not in CORS_ORIGINS and urlsplit(origin).netloc != request.headers.get("host"):
+            return _forbidden(403, "Запрос с чужого сайта отклонён")
+        host = request.client.host if request.client else ""
+        if host not in LOOPBACK:
+            token = os.getenv("API_TOKEN", "")
+            if not token:
+                return _forbidden(403, "Изменения доступны только с компьютера, где запущен сервер. "
+                                       "Чтобы разрешить их по сети, задайте API_TOKEN в .env")
+            if not hmac.compare_digest(request.headers.get("x-api-token", ""), token):
+                return _forbidden(401, "Нужен токен доступа (API_TOKEN)")
+    return await call_next(request)
 
 
 @app.middleware("http")
@@ -49,14 +82,27 @@ DEMO_BADGE = ("<div id=\"demo-badge\" role=\"note\" style=\"position:fixed;left:
               "pointer-events:none;max-width:calc(100vw - 24px);padding:4px 12px;border-radius:999px;background:#1d4ed8;color:#fff;"
               "font:600 12px/1.4 system-ui,sans-serif;text-align:center\">Демо: все данные синтетические</div>")
 
-DIST = ROOT / "frontend" / "dist"
+DIST = (ROOT / "frontend" / "dist").resolve()
+
+
+def dist_file(path: str) -> Path | None:
+    """Файл из frontend/dist или None. Путь из адреса не может выйти за пределы dist (../, абсолютный путь, буква диска)."""
+    if not path:
+        return None
+    try:
+        f = (DIST / path).resolve()
+    except (OSError, ValueError):
+        return None
+    return f if f.is_relative_to(DIST) and f.is_file() else None
+
+
 if DIST.exists():
     app.mount("/assets", StaticFiles(directory=DIST / "assets"), name="assets")
 
     @app.get("/{path:path}", include_in_schema=False)
     def spa(path: str):
-        f = DIST / path
-        if path and f.is_file():
+        f = dist_file(path)
+        if f:
             return FileResponse(f)
         if DEMO:
             html = (DIST / "index.html").read_text(encoding="utf-8")

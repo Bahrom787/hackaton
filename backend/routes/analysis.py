@@ -1,20 +1,22 @@
 """Analysis lifecycle, export, settings, complaints, AI, network endpoints."""
 from __future__ import annotations
-import re, shutil
+import os, re
 from pathlib import Path
 from fastapi import APIRouter, HTTPException, UploadFile, File, Form
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ..state import S, OUT, LOG_FILE
 from ..services import ai_service, alert_service
 from ..services.datasets import DATA, DEMO
+from ..services.data_loader import ALIASES, REQUIRED
 from ..services.graph_analysis import ego_network, counterparty_summary
 from ..services.risk_scoring import COMPONENTS
 from .common import need, tx_row, facts, records, TX_COLS
 from .dashboard import dashboard
 
 router = APIRouter()
+UPLOAD_COLUMNS = {"transactions.csv": REQUIRED, "clients.csv": ["client_id"], "merchants.csv": ["merchant_id"]}
 
 
 @router.get("/api/health")
@@ -74,17 +76,43 @@ async def upload(stage: int = Form(...), files: list[UploadFile] = File(...)):
         raise HTTPException(400, "Этап 1 или 2")
     if DEMO:    # чужие файлы не смешиваются с синтетикой и не получают её пометку
         raise HTTPException(409, "В демо-режиме загрузка отключена. Укажите DATA_DIR со своей папкой и DEMO_MODE=0, затем перезапустите сервер")
+    if S.job.get("running"):    # анализ читает эти файлы прямо сейчас
+        raise HTTPException(409, "Идёт анализ: загрузите файлы после его завершения")
     d = DATA / f"stage{stage}"
     d.mkdir(parents=True, exist_ok=True)
-    saved = []
-    for f in files:
-        name = Path(f.filename or "").name
-        if name not in ("transactions.csv", "clients.csv", "merchants.csv"):
-            raise HTTPException(400, f"Неожиданный файл {name}: нужны transactions.csv, clients.csv, merchants.csv")
-        with open(d / name, "wb") as out:
-            shutil.copyfileobj(f.file, out)
-        saved.append(name)
-    return {"saved": saved, "stage": stage}
+    limit = int(float(os.getenv("UPLOAD_MAX_MB", "200")) * 1024 * 1024)
+    staged: list[tuple[Path, Path]] = []
+    try:
+        # сначала все файлы проверяются во временных копиях; данные этапа меняются, только если подошли все
+        for f in files:
+            name = Path(f.filename or "").name
+            if name not in UPLOAD_COLUMNS:
+                raise HTTPException(400, f"Неожиданный файл {name}: нужны transactions.csv, clients.csv, merchants.csv")
+            tmp = d / f".{name}.upload"
+            staged.append((tmp, d / name))
+            size = 0
+            with open(tmp, "wb") as out:
+                while chunk := f.file.read(1024 * 1024):
+                    size += len(chunk)
+                    if size > limit:
+                        raise HTTPException(413, f"{name} больше {limit // (1024 * 1024)} МБ (UPLOAD_MAX_MB)")
+                    out.write(chunk)
+            with open(tmp, encoding="utf-8-sig", errors="replace") as fh:
+                header = {c.strip() for c in fh.readline().split(",")}
+            header |= {ALIASES[c] for c in header if c in ALIASES}
+            missing = [c for c in UPLOAD_COLUMNS[name] if c not in header]
+            if missing:
+                raise HTTPException(400, f"В {name} нет столбцов: {', '.join(missing)}")
+        with S.lock:    # тот же замок, под которым запускается анализ: файлы не подменяются у него на ходу
+            if S.job.get("running"):
+                raise HTTPException(409, "Идёт анализ: загрузите файлы после его завершения")
+            for tmp, dst in staged:
+                os.replace(tmp, dst)
+            staged.clear()
+    finally:
+        for tmp, _ in staged:
+            tmp.unlink(missing_ok=True)
+    return {"saved": [Path(f.filename or "").name for f in files], "stage": stage}
 
 
 @router.get("/api/export")
@@ -187,8 +215,8 @@ def explain(body: ExplainIn):
 
 
 class ChatIn(BaseModel):
-    question: str
-    transaction_id: str | None = None
+    question: str = Field(min_length=1, max_length=2000)
+    transaction_id: str | None = Field(default=None, max_length=64)
 
 
 def _context(q: str) -> dict:
