@@ -1,10 +1,19 @@
 const BASE = import.meta.env.VITE_API_URL || "";
 
-async function req(path, opts = {}) {
-  const r = await fetch(BASE + path, {
-    headers: opts.body && !(opts.body instanceof FormData) ? { "Content-Type": "application/json" } : undefined,
-    ...opts,
-  });
+// Токен нужен, только когда интерфейс открыт с другого компьютера (сервер запущен с HOST=0.0.0.0 и API_TOKEN)
+const TOKEN_KEY = "clickguard.apiToken";
+const getToken = () => { try { return sessionStorage.getItem(TOKEN_KEY) || ""; } catch { return ""; } };
+const setToken = (t) => { try { sessionStorage.setItem(TOKEN_KEY, t); } catch { /* хранилище недоступно */ } };
+
+async function req(path, opts = {}, retried = false) {
+  const headers = opts.body && !(opts.body instanceof FormData) ? { "Content-Type": "application/json" } : {};
+  const token = getToken();
+  if (token) headers["X-API-Token"] = token;
+  const r = await fetch(BASE + path, { ...opts, headers });
+  if (r.status === 401 && !retried) {
+    const t = window.prompt("Введите токен доступа (API_TOKEN), заданный на сервере");
+    if (t) { setToken(t.trim()); return req(path, opts, true); }
+  }
   if (!r.ok) {
     let msg = r.statusText;
     try { const j = await r.json(); msg = j.detail || JSON.stringify(j); } catch { /* ignore */ }

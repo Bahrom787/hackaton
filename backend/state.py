@@ -131,10 +131,13 @@ class State:
 
     # ---------- background analysis ----------
     def start_analysis(self, stage: int):
-        if self.job["running"]:
-            raise RuntimeError("Анализ уже выполняется")
         if not (DATA / f"stage{stage}" / "transactions.csv").exists():
             raise FileNotFoundError(f"Нет данных этапа {stage}: положите CSV в data/stage{stage}/")
+        with self.lock:     # проверка и захват флага — одним шагом, иначе два запроса запустят два анализа
+            if self.job["running"]:
+                raise RuntimeError("Анализ уже выполняется")
+            self.job.update(running=True, progress=0, message="Запуск", error=None, stage=stage,
+                            started_at=datetime.now().isoformat(timespec="seconds"), finished_at=None)
 
         def prog(p, msg):
             self.job.update(progress=p, message=msg)
@@ -153,8 +156,6 @@ class State:
             finally:
                 self.job.update(running=False, finished_at=datetime.now().isoformat(timespec="seconds"))
 
-        self.job.update(running=True, progress=0, message="Запуск", error=None, stage=stage,
-                        started_at=datetime.now().isoformat(timespec="seconds"), finished_at=None)
         threading.Thread(target=work, daemon=True).start()
 
 
